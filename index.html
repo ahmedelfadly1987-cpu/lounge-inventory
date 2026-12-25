@@ -243,6 +243,7 @@ dialog{box-shadow:0 1.25rem 3rem rgb(8 24 22/.25)}#toast{box-shadow:0 .5rem 1.5r
   .po tbody tr.sb{background:var(--hl)}.po tfoot tr{background:var(--h);flex-wrap:wrap}.po tr.sb td,.po tfoot td{border:0;background:none!important}
   .po tr.sb .w,.po tfoot .w{flex:1}
 }
+@media screen and (max-width:46rem){.acts{flex-wrap:wrap;gap:.4rem}.acts .btn{padding:.35rem .55rem;font-size:.82rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
   :root{--bg:#fff;--surface:#fff;--ink:#14211f;--soft:#3d4f4c;--line:#b9c9c5;--tint:#e8f0ee;--short:#a92739;--over:#7a560a;--ok:#1d6b4f;--ok-bg:#e0f2e9;--brand:#0f5a50}
@@ -266,7 +267,7 @@ dialog{box-shadow:0 1.25rem 3rem rgb(8 24 22/.25)}#toast{box-shadow:0 .5rem 1.5r
 <body>
 <div id="warn" role="alert" hidden>المتصفح لا يسمح بحفظ البيانات هنا. افتح الموقع في نافذة عادية (غير خفية) قبل بدء الجرد.</div>
 <header class="wrap" id="hd">
-  <div class="top"><div><h1 id="title"></h1><div id="sync" role="status" hidden></div></div><div class="acts"><button class="btn" data-a="settings">الإعدادات والنسخ</button><button class="btn bad" id="out" data-a="logout" hidden>تسجيل الخروج</button></div></div>
+  <div class="top"><div><h1 id="title"></h1><div id="sync" role="status" hidden></div></div><div class="acts"><button class="btn" id="usersBtn" data-a="users" hidden>المستخدمون</button><button class="btn" data-a="settings">الإعدادات والنسخ</button><button class="btn bad" id="out" data-a="logout" hidden>تسجيل الخروج</button></div></div>
   <div class="secs" id="secs" role="navigation" aria-label="صفحات الموقع"></div>
   <nav id="sub" aria-label="أقسام الجرد">
     <button data-tab="count">العدّ الفعلي</button><button data-tab="moves">الحركة</button>
@@ -389,16 +390,96 @@ async function boot(){
   const app=A.initializeApp({apiKey:CFG.apiKey,projectId:CFG.projectId,authDomain:CFG.projectId+'.firebaseapp.com'});
   const db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
   const auth=U.getAuth(app);
-  C={U,F,auth,db,main:F.doc(db,'lounge','main'),hist:F.collection(db,'lounge','main','history'),ords:F.collection(db,'lounge','main','orders'),ready:false,base:null,wait:null,seq:0,me:uid(),subs:[]};
+  C={A,U,F,auth,db,cfg:{apiKey:CFG.apiKey,projectId:CFG.projectId,authDomain:CFG.projectId+'.firebaseapp.com'},main:F.doc(db,'lounge','main'),hist:F.collection(db,'lounge','main','history'),ords:F.collection(db,'lounge','main','orders'),ready:false,base:null,wait:null,seq:0,me:uid(),subs:[]};
   U.onAuthStateChanged(auth,u=>{if(C.leaving)return;C.subs.forEach(f=>f());C.subs=[];C.ready=false;C.gotMain=C.gotHist=false;u?enter(u):vLogin()});
 }
-function enter(u){
-  C.user=u;C.base=flat({...blank(),pages:[]});gateMsg('جارٍ تحميل بيانات الجرد…');
-  clearTimeout(C.slow);C.slow=setTimeout(()=>{if(!C.ready&&!C.asking)gateMsg('التحميل أطول من المعتاد. تأكد من الإنترنت، ومن إنشاء Firestore Database في Firebase.',reloadBtn+outBtn)},15000);
-  const bad=e=>{clearTimeout(C.slow);C.ready=false;gate(e.code==='permission-denied'?`<p>تم الدخول، لكن قواعد قاعدة البيانات لا تسمح لهذا المستخدم. تأكد أن هذا العنوان مكتوب في صفحة Rules:</p><code>${esc(u.email)}</code>${reloadBtn}${outBtn}`:`<p>تعذّر تحميل البيانات. ${esc(e.code||'')}</p>${reloadBtn}${outBtn}`)};
-  const o={includeMetadataChanges:true};
-  C.subs=[C.F.onSnapshot(C.main,o,onMain,bad),C.F.onSnapshot(C.hist,o,onHist,bad),C.F.onSnapshot(C.ords,o,onOrd,bad)];
+/* المدير يقرأ كل شيء. المستخدم الفرعي له ملف في members يحدد الفروع المسموحة، وقواعد Firebase هي التي تمنعه من غيرها */
+const memRef=id=>C.F.doc(C.db,'lounge','main','members',id);
+const kOf=(page,branch)=>`${page}|${String(branch||'').replace(/\//g,'-')}`;
+async function enter(u){
+  C.user=u;C.mem=null;C.memJson='';const rk='lounge-role-'+u.uid;let role=null;try{role=localStorage.getItem(rk)}catch(e){}
+  if(role!=='admin'){gateMsg('جارٍ التحقق من الصلاحيات…');
+    try{const x=await within(C.F.getDoc(memRef(u.uid)),12000);role=x.exists()?'member':'admin';if(role==='member')try{localStorage.setItem(rk,role)}catch(e){}}
+    catch(e){if(e&&e.code==='permission-denied')role='admin';else if(role!=='member')return gateMsg('تعذّر التحقق من الصلاحيات. تأكد من الإنترنت ثم أعد المحاولة.',reloadBtn+outBtn)}
+    if(C.leaving||C.user!==u)return}
+  role==='member'?enterMember(u):enterAdmin(u);
 }
+function enterAdmin(u){
+  C.raw={};C.mems=[];C.pubs=null;C.seqs=null;C.gotMems=C.gotOrd=false;C.base=flat({...blank(),pages:[]});gateMsg('جارٍ تحميل بيانات الجرد…');
+  clearTimeout(C.slow);C.slow=setTimeout(()=>{if(!C.ready&&!C.asking)gateMsg('التحميل أطول من المعتاد. تأكد من الإنترنت، ومن إنشاء Firestore Database في Firebase.',reloadBtn+outBtn)},15000);
+  const bad=e=>{clearTimeout(C.slow);C.ready=false;gate(e.code==='permission-denied'?`<p>هذا الحساب ليس له صلاحية على الموقع. اطلب من المدير إضافتك من صفحة «المستخدمون». إذا كنت المدير، تأكد أن هذا العنوان مكتوب في صفحة Rules:</p><code>${esc(u.email)}</code>${reloadBtn}${outBtn}`:`<p>تعذّر تحميل البيانات. ${esc(e.code||'')}</p>${reloadBtn}${outBtn}`)};
+  const o={includeMetadataChanges:true};
+  C.subs=[C.F.onSnapshot(C.main,o,onMain,bad),C.F.onSnapshot(C.hist,o,onHist,bad),C.F.onSnapshot(C.ords,o,onOrd,bad),
+    C.F.onSnapshot(sub('members'),q=>{C.mems=q.docs.map(x=>({id:x.id,...x.data()}));C.gotMems=true;publish();if($('#memList'))$('#memList').innerHTML=memList()},()=>{}),
+    C.F.onSnapshot(sub('pub'),q=>{C.pubs=Object.fromEntries(q.docs.map(x=>[x.id,x.data().json]));publish()},()=>{}),
+    C.F.onSnapshot(sub('seq'),q=>{C.seqs=Object.fromEntries(q.docs.map(x=>[x.id,x.data().n]));publish()},()=>{})];
+}
+const sub=n=>C.F.collection(C.db,'lounge','main',n);
+/* قراءة طلب من قاعدة البيانات؛ الصفحة والفرع يؤخذان من المفتاح الذي تتحقق منه القواعد */
+function readOrd(x){const d=x.data();let o={};try{o=JSON.parse(d.json)||{}}catch(e){}
+  const T=(v,n=200)=>v==null?'':String(v).slice(0,n),ok=v=>typeof v==='number'&&isFinite(v);
+  /* ما يكتبه مستخدم آخر لا يعطّل صفحة المدير إن كان ناقصًا أو تالفًا */
+  if(!Array.isArray(o.lines)||!/^\d{4}-\d\d-\d\d$/.test(o.date)||!ok(o.at)||o.lines.some(l=>!l||typeof l.name!=='string'||!ok(l.qty)||!ok(l.price)))
+    o={at:ok(o.at)?o.at:0,date:/^\d{4}-\d\d-\d\d$/.test(o.date)?o.date:'2000-01-01',no:T(o.no,20)||'؟',page:o.page,branch:T(o.branch),def:'',note:'بيانات هذا الطلب غير مكتملة.',files:[],lines:[]};
+  C.raw[o.id=x.id]={key:d.key,c:d.c||''};C.raw[o.id=x.id]={key:d.key,c:d.c||''};
+  if(d.key&&d.key!==kOf(o.page,o.branch)){const i=d.key.indexOf('|');o.page=d.key.slice(0,i);o.branch=d.key.slice(i+1)}return o}
+function writeOrd(batch,o){const F=C.F,key=kOf(o.page,o.branch),was=C.raw[o.id];
+  batch.set(F.doc(C.ords,o.id),{at:o.at,date:o.date,json:st(o),page:o.page,key,c:was?was.c:C.user.uid});
+  if(was&&was.key!==key)for(const f of o.files||[])for(let i=0;i<f.parts;i++)batch.set(partRef(f.id,i),{key},{merge:true});
+  C.raw[o.id]={key,c:was?was.c:C.user.uid}}
+/* ينشر للمستخدمين الفرعيين ما يحتاجونه فقط: أسماء الأصناف ووحداتها والموردين، دون أسعار الجرد أو أرصدته */
+let pubT=0;function publish(){clearTimeout(pubT);pubT=setTimeout(doPublish,400)}
+function doPublish(){
+  if(!C||C.mem||C.leaving||!C.ready||!C.gotMems||!C.gotOrd||!C.pubs||!C.seqs||!C.mems.length||!navigator.onLine)return;
+  const F=C.F,want={},sups=supNames();let n=0,b=F.writeBatch(C.db);const add=f=>{f(b);if(++n%300===0){b.commit().catch(()=>{});b=F.writeBatch(C.db)}};
+  for(const pg of S.pages.filter(p=>p.type==='buy')){
+    for(const br of brNames(pg)){const inv=branchInv(pg.id,br);want[kOf(pg.id,br)]=st({site:S.name,cur:S.cur,page:pg.id,pn:pg.name,n:pg.n||0,branch:br,sups,items:S.items.filter(i=>inv&&invOf(i)===inv).map(i=>({n:i.name,u:i.unit}))})}
+    const mx=Math.max(0,...S.orders.filter(o=>o.page===pg.id).map(noN));if(!(C.seqs[pg.id]>=mx)){C.seqs[pg.id]=mx;add(x=>x.set(F.doc(sub('seq'),pg.id),{n:mx}))}}
+  for(const k in want)if(C.pubs[k]!==want[k]){C.pubs[k]=want[k];add(x=>x.set(F.doc(sub('pub'),k),{json:want[k]}))}
+  for(const k in C.pubs)if(!(k in want)){delete C.pubs[k];add(x=>x.delete(F.doc(sub('pub'),k)))}
+  for(const o of S.orders){const w=C.raw[o.id];if(w&&w.key!==kOf(o.page,o.branch))add(x=>writeOrd(x,o))}
+  if(n%300)b.commit().catch(()=>{});
+}
+/* طلبات سجّلها المستخدمون الفرعيون: أسعارها ومورّدوها تُضاف إلى الجرد من حساب المدير */
+function takeMember(){
+  if(!C||C.mem||!C.ready||DR)return;const l=S.orders.filter(o=>o.mp);if(!l.length)return;let up=0;
+  for(const o of l.sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at)){addSups([o.def,...o.lines.map(x=>x.sup)]);up+=applyPrices(o,null).up.length;delete o.mp}
+  save();toast(`وصل ${l.length} من الطلبات التي سجّلها المستخدمون.${up?` تحدّث سعر ${up} من الأصناف.`:''}`);
+}
+/* ----- دخول المستخدم الفرعي ----- */
+function enterMember(u){
+  gateMsg('جارٍ تحميل صفحاتك…');C.raw={};C.msubs=[];const stop=()=>{C.msubs.forEach(f=>f());C.msubs=[];C.ready=false};
+  const bad=e=>{stop();gateMsg('تعذّر تحميل بياناتك. '+esc(e.code==='permission-denied'?'راجع صلاحياتك مع المدير.':e.code||''),reloadBtn+outBtn)};
+  C.subs=[()=>stop(),C.F.onSnapshot(memRef(u.uid),{includeMetadataChanges:true},x=>{
+    if(!x.exists()&&x.metadata.fromCache)return;const d=x.exists()?x.data():{};
+    if(!d.on||!(d.see||[]).length){stop();C.memJson='';DR=null;if(D.open)D.close();return gateMsg(d.on?'لم يحدد لك المدير أي صفحة بعد.':'أوقف المدير هذا الحساب. تواصل معه لتفعيله.',reloadBtn+outBtn)}
+    const j=st(d);if(j===C.memJson)return;C.memJson=j;stop();C.mem={see:d.see,edit:d.edit||[],del:!!d.del,name:d.name||''};if(DR&&!C.mem.edit.includes(kOf(DR.page,DR.branch))){DR=null;B={mode:'list',id:null}}
+    const pubs={},ords={},metas={},o={includeMetadataChanges:true};
+    const build=()=>{if(!d.see.every(k=>pubs[k]&&ords[k]))return;const P=new Map(),items=[],sups=new Set();
+      for(const k of d.see){const v=pubs[k];if(!P.has(v.page))P.set(v.page,{id:v.page,name:v.pn,n:v.n,type:'buy',br:[]});P.get(v.page).br.push({name:v.branch,inv:''});v.items.forEach((i,x)=>items.push({id:`${k}-${x}`,name:i.n,unit:i.u,cat:'',cost:0,min:0,open:0}));v.sups.forEach(x=>sups.add(x));S.name=v.site;S.cur=v.cur}
+      const list=d.see.flatMap(k=>ords[k]),next={...blank(),name:S.name,cur:S.cur,pages:[...P.values()].sort((a,b)=>a.n-b.n),items,sups:[...sups].map((name,i)=>({id:'s'+i,name})),orders:[...new Map(list.map(x=>[x.id,x])).values()],inv2:true,buy1:true,sup1:true};
+      const diff=st([next.orders,next.pages,next.items,next.sups])!==st([S.orders,S.pages,S.items,S.sups]);S=next;C.base={orders:Object.fromEntries(S.orders.map(x=>[x.id,st(x)]))};
+      if(!C.ready){C.ready=true;$('#hd').hidden=$('#sync').hidden=$('#out').hidden=false;syncLabel();render()}else if(diff)refresh()};
+    const lab=()=>{const m=Object.values(metas);C.oMeta={fromCache:m.some(x=>x.fromCache),hasPendingWrites:m.some(x=>x.hasPendingWrites)};C.mMeta=C.hMeta=null;syncLabel()};
+    for(const k of d.see){C.msubs.push(
+      C.F.onSnapshot(C.F.doc(sub('pub'),k),q=>{if(q.exists()){pubs[k]=JSON.parse(q.data().json);build()}},bad),
+      C.F.onSnapshot(C.F.query(C.ords,C.F.where('key','==',k)),o,q=>{metas[k]=q.metadata;ords[k]=q.docs.map(readOrd);lab();build()},bad))}
+    clearTimeout(C.slow);C.slow=setTimeout(()=>{if(!C.ready)gateMsg('صفحاتك لم تجهز بعد. اطلب من المدير فتح الموقع مرة واحدة، ثم أعد المحاولة.',reloadBtn+outBtn)},12000);
+  },bad)];
+}
+function pushMember(){
+  if(!C.ready)return;const b=C.F.writeBatch(C.db),now=Object.fromEntries(S.orders.map(o=>[o.id,st(o)]));let any=false;
+  for(const o of S.orders)if(now[o.id]!==C.base.orders[o.id]){writeOrd(b,o);any=true}
+  for(const id in C.base.orders)if(!(id in now)){b.delete(C.F.doc(C.ords,id));any=true}
+  if(!any)return;C.base.orders=now;C.pending=true;
+  return b.commit().then(()=>true,e=>{toast(e.code==='permission-denied'?'لم يُحفظ. ليس لديك صلاحية لهذا التعديل.':'لم يُحفظ آخر تعديل. '+(e.code||''));return false})}
+/* رقم الطلب للمستخدم الفرعي يُحجز من عدّاد مشترك، لأنه لا يرى طلبات الفروع الأخرى */
+async function reserveNo(page){let no='';const ref=C.F.doc(sub('seq'),page);
+  await within(C.F.runTransaction(C.db,async x=>{const d=await x.get(ref);if(!d.exists())throw {code:'اطلب من المدير فتح الموقع مرة واحدة'};const n=d.data().n+1;x.set(ref,{n});no='PR-'+String(n).padStart(3,'0')}),15000);return no}
+const canEdit=o=>!C||!C.mem||C.mem.edit.includes(kOf(o.page,o.branch));
+const canAdd=pg=>!C||!C.mem||C.mem.edit.some(k=>k.startsWith(pg.id+'|'));
+const canDel=o=>!C||!C.mem||(C.mem.del&&canEdit(o));
+const editBranches=pg=>brNames(pg).filter(b=>canEdit({page:pg.id,branch:b}));
 function onMain(snap){
   if(C.tm)push();
   C.mMeta=snap.metadata;syncLabel();
@@ -431,8 +512,8 @@ function onHist(q){
 }
 function onOrd(q){
   C.oMeta=q.metadata;syncLabel();
-  const l=q.docs.map(x=>JSON.parse(x.data().json)),f=Object.fromEntries(l.map(x=>[x.id,st(x)])),diff=st(f)!==st(flat(S).orders);
-  S.orders=l;C.base.orders=f;if(C.ready&&diff)refresh();
+  const l=q.docs.map(readOrd),f=Object.fromEntries(l.map(x=>[x.id,st(x)])),diff=st(f)!==st(flat(S).orders);
+  S.orders=l;C.base.orders=f;C.gotOrd=true;if(C.ready&&diff)refresh();takeMember();publish();
 }
 function start(){
   if(!C.gotMain||!C.gotHist||C.asking)return;clearTimeout(C.slow);
@@ -441,10 +522,11 @@ function start(){
     return first(blank())}
   show();
 }
-function show(){C.ready=true;C.asking=null;$('#hd').hidden=false;$('#sync').hidden=$('#out').hidden=false;syncLabel();addSecond();render()}
+function show(){C.ready=true;C.asking=null;$('#hd').hidden=false;$('#sync').hidden=$('#out').hidden=false;syncLabel();try{localStorage.setItem('lounge-role-'+C.user.uid,'admin')}catch(e){}addSecond();render();takeMember();publish()}
 function first(data,old){S={...blank(),...data};C.ready=true;C.base.meta={};const p=push();show();if(old&&p)p.then(ok=>{if(ok){try{localStorage.removeItem(KEY)}catch(e){}toast('رُفعت بياناتك إلى حسابك')}})}
 function push(){
-  if(!C.ready)return;
+  if(C.mem)return pushMember();
+  if(!C.ready)return;publish();
   clearTimeout(C.tm);C.tm=0;
   let mx=Math.max(0,...S.items.map(i=>i.n||0));for(const i of S.items)if(!i.n)i.n=++mx;
   S.history.forEach((h,i)=>{if(!h.at)h.at=(Date.parse(h.date)||0)+(S.history.length-i)});
@@ -455,7 +537,7 @@ function push(){
     for(const id in b[part])if(!(id in now[part]))p[id]=F.deleteField();
     if(Object.keys(p).length){patch[part]=p;any=true}}
   for(const h of S.history)if(now.history[h.id]!==b.history[h.id]){batch.set(F.doc(C.hist,h.id),{at:h.at,date:h.date,json:now.history[h.id]});any=true}
-  for(const o of S.orders)if(now.orders[o.id]!==b.orders[o.id]){batch.set(F.doc(C.ords,o.id),{at:o.at,date:o.date,json:now.orders[o.id]});any=true}
+  for(const o of S.orders)if(now.orders[o.id]!==b.orders[o.id]){writeOrd(batch,o);any=true}
   for(const id in b.orders)if(!(id in now.orders)){batch.delete(F.doc(C.ords,id));any=true}
   for(const id in b.history)if(!(id in now.history)){batch.delete(F.doc(C.hist,id));any=true}
   if(!any)return;
@@ -503,8 +585,8 @@ const match=it=>!q||(it.name+' '+it.cat).toLowerCase().includes(q.toLowerCase())
 let shownSec=null;
 function render(){
   $('#title').textContent=S.name;if(C)try{localStorage.setItem('lounge-name',S.name)}catch(e){}
-  const pg=S.pages.find(p=>p.id===sec);if(!pg)sec='inv';const isTask=pg&&pg.type!=='inv',isBuy=pg&&pg.type==='buy';document.title=`${nameOf(sec)} | ${S.name}`;
-  $('#secs').innerHTML=[{id:'inv',name:S.main,type:'inv'},...S.pages.filter(p=>p.type==='inv'),...S.pages.filter(p=>p.type!=='inv')].map(p=>{const n=p.type==='inv'?0:dueCount(p.id);return `<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="page"':''}>${esc(p.name)}${p.type==='inv'&&invBranch(p.id)?` <span class="br">${esc(invBranch(p.id))}</span>`:''}${n?`<span class="n" aria-label="مستحقة: ${n}">${n}</span>`:''}</button>`}).join('')+'<button class="add" data-a="page">+ إضافة صفحة</button>';
+  const mem=C&&C.mem;if(mem&&!S.pages.some(p=>p.id===sec))sec=S.pages[0].id;const pg=S.pages.find(p=>p.id===sec);if(!pg)sec='inv';$('#usersBtn').hidden=!C||!!mem;$('[data-a=settings]').textContent=mem?'كلمة السر':'الإعدادات والنسخ';const isTask=pg&&pg.type!=='inv',isBuy=pg&&pg.type==='buy';document.title=`${nameOf(sec)} | ${S.name}`;
+  $('#secs').innerHTML=[...(mem?[]:[{id:'inv',name:S.main,type:'inv'}]),...S.pages.filter(p=>p.type==='inv'),...S.pages.filter(p=>p.type!=='inv')].map(p=>{const n=p.type==='inv'?0:dueCount(p.id);return `<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="page"':''}>${esc(p.name)}${p.type==='inv'&&invBranch(p.id)?` <span class="br">${esc(invBranch(p.id))}</span>`:''}${n?`<span class="n" aria-label="مستحقة: ${n}">${n}</span>`:''}</button>`}).join('')+(mem?'':'<button class="add" data-a="page">+ إضافة صفحة</button>');
   if(shownSec!==sec){shownSec=sec;const x=$('#secs'),c=$('[aria-current]',x);if(c){const p=x.getBoundingClientRect(),r=c.getBoundingClientRect();x.scrollLeft+=r.left+r.width/2-p.left-p.width/2}}
   document.body.classList.toggle('buy',!!isBuy);$('#sub').hidden=!!isTask;const ed=$('#subEdit');ed.hidden=!pg;ed.dataset.id=sec;
   if(isTask){$('#main').innerHTML=isBuy?vBuy(pg):vTasks(pg);return}
@@ -651,9 +733,9 @@ const dmy=d=>d.split('-').reverse().join('-');
 const ordTitle=o=>`طلب شراء${o.branch?` - ${o.branch}`:''} - ${dmy(o.date)}`;
 const titleH=o=>`طلب شراء${o.branch?` - ${esc(o.branch)}`:''} - ${N(esc(dmy(o.date)))}`;
 const noN=o=>Number((String(o.no||'').match(/(\d+)\s*$/)||[])[1]||0);
-const nextNo=pg=>'PR-'+String(Math.max(0,...S.orders.filter(o=>o.page===pg).map(noN))+1).padStart(3,'0');
+const nextNo=pg=>'PR-'+String(Math.max(0,(C&&C.seqs&&C.seqs[pg])||0,...S.orders.filter(o=>o.page===pg).map(noN))+1).padStart(3,'0');
 /* ترقيم الطلبات المسجلة قبل إضافة رقم الطلب */
-function numberOld(pg){const l=S.orders.filter(o=>o.page===pg&&!o.no).sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at);if(!l.length)return;for(const o of l)o.no=nextNo(pg);save()}
+function numberOld(pg){if(C&&C.mem)return;const l=S.orders.filter(o=>o.page===pg&&!o.no).sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at);if(!l.length)return;for(const o of l)o.no=nextNo(pg);save()}
 const brOf=pg=>pg.br||[{name:'لاونج لندن',inv:'inv'},{name:'توم الربيع',inv:'rest'}];
 const brNames=pg=>[...new Set([...brOf(pg).map(b=>b.name),...S.orders.filter(o=>o.page===pg.id).map(o=>o.branch)])].filter(Boolean);
 /* اسم الفرع المرتبط بصفحة الجرد، من «تعديل الصفحة والفروع» في المشتريات */
@@ -703,7 +785,7 @@ function listBody(pg){
   const stat=(v,k)=>`<div><b>${N(v)}</b><span class="k">${k}</span></div>`;
   const rows=l.map((o,i)=>{const u=[...new Set(o.lines.map(x=>x.sup).filter(Boolean))],d=o.lines.filter(x=>x.done).length,t=esc(o.no);
     const b=(a,k,n)=>`<button class="ic" data-a="${a}" data-id="${esc(o.id)}" title="${n}" aria-label="${n} ${t}">${ico(k)}</button>`;
-    return `<tr><td class="o-i">${N(i+1)}</td><td class="o-no"><b>${N(t)}</b></td><td class="w o-ti">${titleH(o)}</td><td class="o-br">${esc(o.branch)}</td><td class="o-su">${u.length>1?`<span class="badge" title="${esc(u.join('، '))}">متعدد</span>`:esc(u[0]||'–')}</td><td class="o-to"><b>${N(fm(ordT(o)))}</b></td><td class="o-li">${N(o.lines.length)}</td><td class="o-de"><span class="badge ${o.lines.length&&d===o.lines.length?'y':''}">${N(d)} من ${N(o.lines.length)}</span></td><td class="o-ac">${b('oview','eye','عرض')}${b('oprint','print','طباعة')}${b('osend','send','إرسال')}${b('oedit','edit','تعديل')}</td></tr>`}).join('');
+    return `<tr><td class="o-i">${N(i+1)}</td><td class="o-no"><b>${N(t)}</b></td><td class="w o-ti">${titleH(o)}</td><td class="o-br">${esc(o.branch)}</td><td class="o-su">${u.length>1?`<span class="badge" title="${esc(u.join('، '))}">متعدد</span>`:esc(u[0]||'–')}</td><td class="o-to"><b>${N(fm(ordT(o)))}</b></td><td class="o-li">${N(o.lines.length)}</td><td class="o-de"><span class="badge ${o.lines.length&&d===o.lines.length?'y':''}">${N(d)} من ${N(o.lines.length)}</span></td><td class="o-ac">${b('oview','eye','عرض')}${b('oprint','print','طباعة')}${b('osend','send','إرسال')}${canEdit(o)?b('oedit','edit','تعديل'):''}</td></tr>`}).join('');
   return `<div class="stats">${stat(l.length,'عدد الطلبات')}${stat(l.reduce((t,o)=>t+o.lines.length,0),'عدد الأصناف')}${stat(fm(r2(l.reduce((t,o)=>t+ordT(o),0))),`الإجمالي (${esc(S.cur)})`)}${stat(sups.size,'عدد الموردين')}</div>
   <div class="panel">${filtHTML(pg)}${rows?`<div class="olist"><table class="orders"><thead><tr><th>#</th><th>رقم الطلب</th><th>العنوان</th><th>الفرع</th><th>الموردون</th><th>الإجمالي</th><th>الأسطر</th><th>التسليم</th><th></th></tr></thead><tbody>${rows}</tbody></table></div><div class="bar" style="margin-bottom:0"><button class="btn" data-a="csvlist">تنزيل القائمة Excel (CSV)</button></div>`
     :`<p class="note">${all?`لا توجد طلبات مطابقة. لديك ${N(all)} من الطلبات خارج هذا البحث، غيّر التاريخ أو الفرع لعرضها.`:'لا توجد طلبات شراء بعد. ابدأ طلبًا جديدًا، أو انسخ جدول الطلب من Excel والصقه.'}</p>`}</div>`;
@@ -711,22 +793,23 @@ function listBody(pg){
 const filtHTML=pg=>`<div class="filt"><label class="f">من<input type="date" data-fl="from" value="${FL.from}"></label><label class="f">إلى<input type="date" data-fl="to" value="${FL.to}"></label>
   <label class="f">الفرع<select data-fl="branch"><option value="">كل الفروع</option>${brNames(pg).map(b=>`<option ${b===FL.branch?'selected':''}>${esc(b)}</option>`).join('')}</select></label>
   <label class="f q">بحث<input type="search" data-fl="q" value="${esc(FL.q)}" placeholder="رقم، صنف، أو مورد"></label>
-  <button class="btn" data-a="pastebuy">لصق من Excel</button><button class="btn main" data-a="neworder">${ico('plus')}طلب شراء جديد</button></div>`;
-const vList=pg=>`<div class="ph"><h2 style="margin-inline-end:auto">${esc(pg.name)}</h2><button class="link" data-a="page" data-id="${esc(pg.id)}">تعديل الصفحة والفروع</button><button class="btn" data-a="sups">الموردون</button></div>${listBody(pg)}`;
+  ${canAdd(pg)?`<button class="btn" data-a="pastebuy">لصق من Excel</button><button class="btn main" data-a="neworder">${ico('plus')}طلب شراء جديد</button>`:''}</div>`;
+const vList=pg=>`<div class="ph"><h2 style="margin-inline-end:auto">${esc(pg.name)}</h2>${C&&C.mem?'':`<button class="link" data-a="page" data-id="${esc(pg.id)}">تعديل الصفحة والفروع</button><button class="btn" data-a="sups">الموردون</button>`}</div>${listBody(pg)}`;
 
 /* ----- عرض الطلب: مجمّع حسب المورد مع حالة التسليم ----- */
 const kb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+const byName=o=>{const w=C&&!C.mem&&C.raw[o.id],m=w&&w.c&&C.mems.find(x=>x.id===w.c);return m?m.name||m.user:''};
 function vView(o){
   let n=0;const done=o.lines.filter(l=>l.done).length,av=o.lines.some(l=>l.av!=null),nt=o.lines.some(l=>l.note),q=av?6:5,row=(k,v)=>`<tr><td></td><td class="w" colspan="${q}">${k}</td><td>${N(fm(v))}</td><td></td>${nt?'<td></td>':''}<td></td></tr>`;
-  const body=bySup(o).map(([k,ls],gi)=>ls.map(l=>`<tr><td class="p-n">${N(++n)}</td><td class="w p-na">${esc(l.name)}</td><td class="p-q">${N(fq(l.qty))}</td><td class="p-u">${esc(l.unit)}</td>${av?`<td class="p-av">${l.av!=null?`${N(fq(l.av))} ${esc(l.avU||'')}`:''}</td>`:''}<td class="p-ne">${N(fm(netOf(l)))}${rate(l)?'':'<div class="sub">بدون ضريبة</div>'}</td><td class="p-pr">${N(fm(l.price))}</td><td class="p-t">${N(fm(lineT(l)))}${odd(l)?`<div class="low">الكمية × السعر = ${N(fm(lineC(l)))}</div>`:''}</td><td class="w p-su">${esc(l.sup)}</td>${nt?`<td class="w p-nt">${esc(l.note||'')}</td>`:''}<td class="st ${l.done?'y':''}"><button data-a="got" data-id="${esc(l.id)}" aria-pressed="${!!l.done}" aria-label="حالة تسليم ${esc(l.name)}: ${l.done?'تم التسليم':'لم يُسلَّم'}">${l.done?'تم التسليم':'لم يُسلَّم'}</button></td></tr>`).join('')
+  const body=bySup(o).map(([k,ls],gi)=>ls.map(l=>`<tr><td class="p-n">${N(++n)}</td><td class="w p-na">${esc(l.name)}</td><td class="p-q">${N(fq(l.qty))}</td><td class="p-u">${esc(l.unit)}</td>${av?`<td class="p-av">${l.av!=null?`${N(fq(l.av))} ${esc(l.avU||'')}`:''}</td>`:''}<td class="p-ne">${N(fm(netOf(l)))}${rate(l)?'':'<div class="sub">بدون ضريبة</div>'}</td><td class="p-pr">${N(fm(l.price))}</td><td class="p-t">${N(fm(lineT(l)))}${odd(l)?`<div class="low">الكمية × السعر = ${N(fm(lineC(l)))}</div>`:''}</td><td class="w p-su">${esc(l.sup)}</td>${nt?`<td class="w p-nt">${esc(l.note||'')}</td>`:''}<td class="st ${l.done?'y':''}"><button data-a="got" data-id="${esc(l.id)}" ${canEdit(o)?'':'disabled'} aria-pressed="${!!l.done}" aria-label="حالة تسليم ${esc(l.name)}: ${l.done?'تم التسليم':'لم يُسلَّم'}">${l.done?'تم التسليم':'لم يُسلَّم'}</button></td></tr>`).join('')
     +`<tr class="sb"><td>${N(letter(gi))}</td><td class="w" colspan="${q}">${esc(supTitle(k))}</td><td>${N(fm(r2(ls.reduce((t,l)=>t+lineT(l),0))))}</td><td></td>${nt?'<td></td>':''}<td></td></tr>`).join('');
-  return `<div class="po ${o.lines.length<=12?'few':''}"><div class="bar pick" style="margin-top:1.25rem"><button class="btn" data-a="olist">رجوع للطلبات</button><span class="grow"></span>${done<o.lines.length?'<button class="btn" data-a="gotall">تسليم كل الأصناف</button>':''}<button class="btn" data-a="osend" data-id="${esc(o.id)}">${ico('send')}إرسال</button><button class="btn" data-a="print">${ico('print')}طباعة</button><button class="btn" data-a="csvbuy">تنزيل Excel (CSV)</button><button class="btn main" data-a="oedit" data-id="${esc(o.id)}">${ico('edit')}تعديل</button></div>
+  return `<div class="po ${o.lines.length<=12?'few':''}"><div class="bar pick" style="margin-top:1.25rem"><button class="btn" data-a="olist">رجوع للطلبات</button><span class="grow"></span>${done<o.lines.length&&canEdit(o)?'<button class="btn" data-a="gotall">تسليم كل الأصناف</button>':''}<button class="btn" data-a="osend" data-id="${esc(o.id)}">${ico('send')}إرسال</button><button class="btn" data-a="print">${ico('print')}طباعة</button><button class="btn" data-a="csvbuy">تنزيل Excel (CSV)</button>${canEdit(o)?`<button class="btn main" data-a="oedit" data-id="${esc(o.id)}">${ico('edit')}تعديل</button>`:''}</div>
   ${B.price?priceBox(B.price):''}<div class="panel"><div class="meta" style="justify-content:space-between;align-items:center"><h2>${titleH(o)} <span class="badge">${N(esc(o.no))}</span></h2><div class="sum"><span>إجمالي الطلب (${esc(S.cur)})</span>${N(fm(ordT(o)))}</div></div>
   <div class="scroll"><table><thead><tr><th>م</th><th>الصنف</th><th>الكمية المطلوبة</th><th>الوحدة</th>${av?'<th>الكمية المتوفرة</th>':''}<th>سعر الوحدة قبل الضريبة</th><th>سعر الوحدة شامل الضريبة</th><th>الإجمالي شامل الضريبة</th><th>المورد</th>${nt?'<th>ملاحظة</th>':''}<th>حالة التسليم للفرع</th></tr></thead><tbody>${body}</tbody>
    <tfoot>${row('الإجمالي قبل الضريبة',ordN(o))}${row('ضريبة القيمة المضافة',r2(ordT(o)-ordN(o)))}<tr><td></td><td class="w" colspan="${q}">الإجمالي شامل الضريبة</td><td>${N(fm(ordT(o)))}</td><td></td>${nt?'<td></td>':''}<td>تم تسليم ${N(done)} من ${N(o.lines.length)}</td></tr></tfoot></table></div>
   ${o.note?`<div class="box"><div class="bh"><h3>ملاحظات</h3></div><div class="bb" style="white-space:pre-wrap">${esc(o.note)}</div></div>`:''}
   ${(o.files||[]).length?`<div class="box pick"><div class="bh"><h3><i>${ico('clip')}</i>المرفقات</h3></div><div class="bb"><ul class="files">${o.files.map(f=>`<li><span class="fn">${esc(f.name)}</span><span class="sub">${N(kb(f.size))}</span><button class="link" data-a="fopen" data-id="${esc(f.id)}">فتح</button></li>`).join('')}</ul></div></div>`:''}</div>
-  <div class="bar"><button class="link bad" data-a="delorder">حذف الطلب</button></div></div>`;
+  <div class="bar">${canDel(o)?'<button class="link bad" data-a="delorder">حذف الطلب</button>':''}${byName(o)?`<span class="sub">سجّل الطلب: ${esc(byName(o))}</span>`:''}</div></div>`;
 }
 
 /* ----- تحرير الطلب ----- */
@@ -734,7 +817,7 @@ const newLine=x=>({id:uid(),name:'',qty:'',unit:'',av:'',avU:'',price:'',net:'',
 const str=x=>x==null?'':String(x);
 function startEdit(o,extra){
   const pg=curPage();
-  DR=o?{...JSON.parse(JSON.stringify(o)),isNew:false}:{id:uid(),page:sec,at:Date.now(),date:today(),branch:brNames(pg)[0]||'',no:nextNo(sec),def:'',note:'',files:[],lines:[],isNew:true};
+  DR=o?{...JSON.parse(JSON.stringify(o)),isNew:false}:{id:uid(),page:sec,at:Date.now(),date:today(),branch:editBranches(pg)[0]||'',no:C&&C.mem?'':nextNo(sec),def:'',note:'',files:[],lines:[],isNew:true};
   DR.lines=DR.lines.map(l=>newLine({...l,qty:str(l.qty),price:str(l.price),net:str(netOf(l)),vat:str(rate(l)),av:str(l.av),avU:l.avU||'',note:l.note||''}));
   DR.files=DR.files||[];DR.add=[];DR.gone=[];DR.up=[];DR.was=o?JSON.parse(JSON.stringify(o)):null;DR.dirty=false;DR.def=DR.def||'';DR.note=DR.note||'';
   if(extra){DR.lines.push(...extra.lines);DR.dirty=true;if(extra.branch)DR.branch=extra.branch}
@@ -750,8 +833,8 @@ function filesHTML(){const li=(n,z,id,a,v)=>`<li><span class="fn">${esc(n)}</spa
 function vEdit(pg){
   const d=DR;
   return `<form id="orderForm" novalidate ${d.busy?'inert':''}><div class="panel" style="margin-top:1.25rem"><h2 id="edT">${titleH(d)}</h2>
-  <div class="eh"><label class="f">رقم الطلب<input data-d="no" value="${esc(d.no)}" maxlength="20" dir="ltr"></label><label class="f">التاريخ<input type="date" data-d="date" value="${esc(d.date)}"></label>
-   <label class="f">الفرع<select data-d="branch">${[...new Set([...brNames(pg),d.branch])].filter(Boolean).map(b=>`<option ${b===d.branch?'selected':''}>${esc(b)}</option>`).join('')}</select></label>
+  <div class="eh"><label class="f">رقم الطلب<input data-d="no" value="${esc(d.no)}" maxlength="20" dir="ltr" ${C&&C.mem?'readonly placeholder="يُحدَّد عند الحفظ"':''}></label><label class="f">التاريخ<input type="date" data-d="date" value="${esc(d.date)}"></label>
+   <label class="f">الفرع<select data-d="branch">${[...new Set([...editBranches(pg),d.branch])].filter(Boolean).map(b=>`<option ${b===d.branch?'selected':''}>${esc(b)}</option>`).join('')}</select></label>
    <label class="f all">المورد الافتراضي<input data-d="def" list="dlSup" maxlength="60" value="${esc(d.def)}" placeholder="يُكتب لكل صنف تترك مورده فارغًا"></label></div>
   <div class="box"><div class="bh"><h3><i>${ico('doc')}</i>تفاصيل الطلب</h3><div style="display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" class="btn" data-a="pastebuy">لصق من Excel</button><button type="button" class="btn" data-a="addline">${ico('plus')}إضافة سطر</button></div></div>
    <div class="bb"><div class="olist"><table class="lines"><thead><tr><th>رقم</th><th>الصنف</th><th>الكمية المطلوبة</th><th>الوحدة</th><th>الكمية المتوفرة</th><th>الوحدة</th><th>السعر قبل الضريبة</th><th>الضريبة</th><th>السعر شامل الضريبة</th><th>الإجمالي</th><th>مورد الصنف</th><th>ملاحظة</th><th></th></tr></thead><tbody>${d.lines.map(lineRow).join('')}</tbody>
@@ -778,12 +861,12 @@ function vatCalc(l,k,tr){if(k!=='vat')l.base=k;const from=l.base==='net'?'net':'
   l[to]=n===null?'':okN(n)?str((from==='net'?toGross:toNet)(n,rate(l))):l[to];$(`[data-l=${to}]`,tr).value=l[to];$(`[data-l=${to}]`,tr).removeAttribute('aria-invalid')}
 function lineTotal(l,tr){$('#edVat').innerHTML=draftVat();const t=dT(l);$('.lt',tr).innerHTML=t===null?'–':N(fm(t));$('#edSum').innerHTML=N(fm(draftSum()))}
 function addLine(){DR.lines.push(newLine());DR.dirty=true;const tb=$('.lines tbody');tb.insertAdjacentHTML('beforeend',lineRow(DR.lines[DR.lines.length-1],DR.lines.length-1));$('[data-l=name]',tb.lastElementChild).focus()}
-function leaveEdit(go){const out=()=>{const u=DR&&DR.up;DR=null;dropFiles(u);go()};if(!DR||!DR.dirty)return out();
+function leaveEdit(go){const out=()=>{const u=DR&&DR.up;DR=null;dropFiles(u);go();takeMember()};if(!DR||!DR.dirty)return out();
   ask('تعديلات غير محفوظة','لم تحفظ هذا الطلب بعد. إذا خرجت الآن تضيع التعديلات.','الخروج دون حفظ',out)}
 async function saveOrder(f){
   const err=m=>{const x=$('#orderForm .err');if(x)x.textContent=m},d=DR,busy=on=>{d.busy=on;const x=$('#orderForm');if(x)x.inert=on},bad=(l,k,m)=>{const i=$(`[data-line="${esc(l.id)}"] [data-l=${k}]`,f);i.setAttribute('aria-invalid','true');i.focus();err(m)};
   err('');f.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));
-  const no=d.no.trim();if(!no)return err('اكتب رقم الطلب.');if(S.orders.some(o=>o.page===d.page&&o.id!==d.id&&o.no===no))return err(`رقم الطلب ${no} مستخدم في طلب آخر.`);
+  let no=d.no.trim();const mem=C&&C.mem;if(!no&&!mem)return err('اكتب رقم الطلب.');if(mem&&!canEdit(d))return err('ليس لديك صلاحية التسجيل في هذا الفرع.');if(S.orders.some(o=>o.page===d.page&&o.id!==d.id&&o.no===no))return err(`رقم الطلب ${no} مستخدم في طلب آخر.`);
   if(!d.date)return err('اختر تاريخ الطلب.');
   const lines=[];for(let i=0;i<d.lines.length;i++){const l=d.lines[i],name=l.name.trim();
     if(!name){if(['qty','price','note'].every(k=>!l[k].trim()))continue;return bad(l,'name',`السطر ${i+1}: اكتب اسم الصنف.`)}
@@ -792,13 +875,15 @@ async function saveOrder(f){
     lines.push({id:l.id,name,qty:q,unit:l.unit.trim(),price:pr??0,net:nt??toNet(pr??0,rate(l)),vat:rate(l),sup:supFix(l.sup.trim()||d.def.trim()),done:!!l.done,...(l.tot!=null?{tot:l.tot}:{}),...(a!==null?{av:a,avU:l.avU.trim()}:{}),...(l.note.trim()?{note:l.note.trim()}:{})})}
   if(!lines.length)return err('أضف صنفًا واحدًا على الأقل.');
   if(d.busy)return;
+  if(!no){if(!navigator.onLine)return err('أول حفظ للطلب يحتاج إلى الإنترنت لحجز رقمه.');busy(true);err('جارٍ حجز رقم الطلب…');try{d.no=no=await reserveNo(d.page);busy(false);err('')}catch(e){busy(false);return err('تعذّر حجز رقم الطلب. '+(e&&e.code||'')+' حاول مرة أخرى.')}if(DR!==d)return}
   if(d.add.length){if(!navigator.onLine)return err('رفع المرفقات يحتاج إلى الإنترنت. اتصل ثم احفظ، أو احذف المرفقات الجديدة.');
-    busy(true);try{while(d.add.length){const a=d.add[0];err(`جارٍ رفع ${a.name}…`);const x=await putFile(a);d.up.push(x);if(DR!==d)break;d.files.push(x);d.add.shift()}busy(false)}
+    busy(true);try{while(d.add.length){const a=d.add[0];err(`جارٍ رفع ${a.name}…`);const x=await putFile(a,kOf(d.page,d.branch));d.up.push(x);d.upKey=d.upKey||kOf(d.page,d.branch);if(DR!==d)break;d.files.push(x);d.add.shift()}busy(false)}
     catch(e){busy(false);if(DR!==d){dropFiles(d.up);return}const l=$('#fl');if(l)l.innerHTML=filesHTML();return err(`تعذّر رفع ${d.add[0].name}. ${e&&e.code||'تأكد من الإنترنت'} ثم احفظ مرة أخرى.`)}}
   if(DR!==d){dropFiles(d.up);return}
+  if(d.up.length&&C&&d.upKey&&d.upKey!==kOf(d.page,d.branch)){const b=C.F.writeBatch(C.db);for(const f of d.up)for(let i=0;i<f.parts;i++)b.set(partRef(f.id,i),{key:kOf(d.page,d.branch)},{merge:true});b.commit().catch(()=>{})}
   const now=S.orders.find(x=>x.id===d.id);
   if(d.was&&!now){d.was=null;d.files=d.files.filter(x=>d.up.includes(x));$('#fl').innerHTML=filesHTML();return err('حُذف هذا الطلب من جهاز آخر أثناء تعديلك. اضغط «حفظ الطلب» مرة أخرى لإعادة إنشائه، أو «إلغاء» لتركه محذوفًا.')}
-  let o={id:d.id,page:d.page,at:d.at,no,date:d.date,branch:d.branch,def:supFix(d.def.trim()),note:d.note.trim(),files:d.files,lines},i=S.orders.findIndex(x=>x.id===d.id);
+  let o={id:d.id,page:d.page,at:d.at,no,date:d.date,branch:d.branch,def:supFix(d.def.trim()),note:d.note.trim(),files:d.files,lines,...(mem?{mp:true}:{})},i=S.orders.findIndex(x=>x.id===d.id);
   const mixed=now&&d.was&&st(now)!==st(d.was);if(mixed)o=mergeOrder(d.was,now,o,d.gone);
   if(i<0)S.orders.push(o);else S.orders[i]=o;
   const newS=addSups([o.def,...o.lines.map(l=>l.sup)]),pr=applyPrices(o,now),extra=`${pr.up.length?` تحدّث سعر ${pr.up.length} من الأصناف.`:''}${newS?` أضيف ${newS} إلى قائمة الموردين.`:''}`;
@@ -830,8 +915,8 @@ async function addFiles(list){const no=[];
     const img=/^image\//.test(OKT[e]),b=img?await shrink(f):f;if(b.size>5242880){no.push(`${f.name}: أكبر من 5 ميجابايت`);continue}if(!DR)return;
     DR.add.push({id:uid(),name:b===f?f.name:f.name.replace(/\.[^.]+$/,'.jpg'),type:b===f?OKT[e]:'image/jpeg',blob:b});DR.dirty=true}
   const l=$('#fl');if(l)l.innerHTML=filesHTML();if(no.length)$('#orderForm .err').textContent=no.join('، ')}
-async function putFile(a){const u=new Uint8Array(await a.blob.arrayBuffer()),n=Math.max(1,Math.ceil(u.length/PART));
-  for(let i=0;i<n;i++){const b=C.F.writeBatch(C.db);b.set(partRef(a.id,i),{b:C.F.Bytes.fromUint8Array(u.subarray(i*PART,(i+1)*PART))});await within(b.commit(),60000)}
+async function putFile(a,key){const u=new Uint8Array(await a.blob.arrayBuffer()),n=Math.max(1,Math.ceil(u.length/PART));
+  for(let i=0;i<n;i++){const b=C.F.writeBatch(C.db);b.set(partRef(a.id,i),{b:C.F.Bytes.fromUint8Array(u.subarray(i*PART,(i+1)*PART)),key});await within(b.commit(),60000)}
   return {id:a.id,name:a.name,type:a.type,size:u.length,parts:n}}
 function dropFiles(l){if(!C||!l||!l.length)return;for(const f of l){const b=C.F.writeBatch(C.db);for(let i=0;i<f.parts;i++)b.delete(partRef(f.id,i));b.commit().catch(()=>{})}}
 async function openFile(id){
@@ -900,10 +985,41 @@ function dPage(id){const p=S.pages.find(x=>x.id===id);
 function dTask(id){const t=S.tasks.find(x=>x.id===id);
   showDlg(`<form id="taskEdit" data-id="${esc(id)}" novalidate><h2 id="dlgT">تعديل المهمة</h2><div class="grid2"><label class="f all">المهمة<input name="what" maxlength="150" value="${esc(t.what)}"></label><label class="f">الموعد<input type="date" name="due" value="${esc(t.due)}"></label><label class="f">التكرار<select name="rep">${repOpts(t.rep)}</select></label>
    <label class="f all">الصفحة<select name="page">${S.pages.filter(p=>!p.type).map(p=>`<option value="${esc(p.id)}" ${p.id===t.page?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label class="f all">ملاحظة<input name="note" maxlength="300" value="${esc(t.note)}"></label></div>${actions('حفظ التعديل',`<button type="button" class="link bad" data-a="deltask" data-id="${esc(id)}">حذف المهمة</button>`)}</form>`)}
-function dSettings(){showDlg(`<form id="setForm"><h2 id="dlgT">الإعدادات والنسخ</h2><div class="grid2"><label class="f">اسم الموقع<input name="name" value="${esc(S.name)}" maxlength="50"></label><label class="f">اسم الجرد الأول<input name="main" value="${esc(S.main)}" maxlength="30"></label><label class="f">العملة<input name="cur" value="${esc(S.cur)}" maxlength="8"></label></div>${actions('حفظ الإعدادات')}</form>
-  ${C?`<hr><h2>الحساب</h2><p class="note">أنت مسجّل باسم ${N(esc(userOf(C.user.email)))}</p>
+const accHTML=()=>`<p class="note">أنت مسجّل باسم ${N(esc(userOf(C.user.email)))}</p>
   <form id="passForm" novalidate><input type="text" autocomplete="username" value="${esc(userOf(C.user.email))}" hidden><div class="grid2"><label class="f all">كلمة السر الحالية<input type="password" name="old" autocomplete="current-password" dir="ltr"></label><label class="f">كلمة السر الجديدة<input type="password" name="p1" autocomplete="new-password" dir="ltr"></label><label class="f">تأكيد الجديدة<input type="password" name="p2" autocomplete="new-password" dir="ltr"></label></div>
-  <div class="err" role="alert"></div><div class="bar" style="margin-bottom:0"><button class="btn">تغيير كلمة السر</button></div></form>`:''}
+  <div class="err" role="alert"></div><div class="bar" style="margin-bottom:0"><button class="btn">تغيير كلمة السر</button></div></form>`;
+/* ----- المستخدمون والصلاحيات ----- */
+const permRows=()=>S.pages.filter(p=>p.type==='buy').flatMap(p=>brNames(p).map(b=>({k:kOf(p.id,b),page:p.id,t:`${p.name}: ${b}`})));
+function memList(){return C.mems.length?`<ul class="files">${[...C.mems].sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar')).map(m=>{const rows=permRows().filter(x=>(m.see||[]).includes(x.k)).map(x=>`${x.t} (${(m.edit||[]).includes(x.k)?'تسجيل وتعديل':'مشاهدة'})`);
+  return `<li><span class="fn"><b>${esc(m.name||m.user)}</b> <span class="sub">${N(esc(m.user))}</span>${m.on?'':' <span class="low">موقوف</span>'}<br><span class="sub">${esc(rows.join('، ')||'بدون صفحات')}</span></span><button class="link" data-a="memedit" data-id="${esc(m.id)}" aria-label="تعديل ${esc(m.name||m.user)}">تعديل</button></li>`}).join('')}</ul>`:'<p class="note">لا يوجد مستخدمون غيرك بعد.</p>'}
+function dUsers(){showDlg(`<h2 id="dlgT">المستخدمون</h2><p class="note">كل مستخدم يدخل باسمه وكلمة سره، ولا يرى إلا طلبات الشراء في الفروع التي تسمح له بها. الجرد والمهام والإعدادات لك وحدك.</p><div class="bar"><button class="btn main" data-a="memnew">إضافة مستخدم</button><button class="btn" data-a="x">إغلاق</button></div><div id="memList">${memList()}</div>`)}
+function dMember(id){const m=C.mems.find(x=>x.id===id),rows=permRows();
+  showDlg(`<form id="memForm" data-id="${esc(id||'')}" novalidate><h2 id="dlgT">${m?`صلاحيات ${esc(m.name||m.user)}`:'إضافة مستخدم'}</h2><div class="grid2"><label class="f all">الاسم<input name="name" maxlength="40" value="${esc(m?m.name:'')}"></label>
+   ${m?'':`<label class="f">اسم الدخول (إنجليزي)<input name="user" maxlength="30" dir="ltr" autocapitalize="none" autocomplete="off" spellcheck="false"></label><label class="f">كلمة السر (8 أحرف على الأقل)<input name="pass" type="text" dir="ltr" autocomplete="off"></label>`}</div>
+   <h3 class="gh">الصلاحية في كل فرع</h3>${rows.map((x,i)=>`<div class="grid2" style="margin-top:.5rem;align-items:center"><label for="pm${i}">${esc(x.t)}</label><select id="pm${i}" name="p${i}"><option value="">لا يدخل</option><option value="see" ${m&&(m.see||[]).includes(x.k)&&!(m.edit||[]).includes(x.k)?'selected':''}>مشاهدة فقط</option><option value="edit" ${m&&(m.edit||[]).includes(x.k)?'selected':''}>تسجيل وتعديل</option></select></div>`).join('')}
+   <label class="check" style="margin-top:.6rem"><input type="checkbox" name="del" ${m&&m.del?'checked':''}> يستطيع حذف الطلبات</label>${m?`<label class="check"><input type="checkbox" name="on" ${m.on?'checked':''}> الحساب مفعّل</label>`:''}
+   ${actions(m?'حفظ الصلاحيات':'إضافة المستخدم')}</form>`)}
+async function saveMember(f,v,err){
+  const id=f.dataset.id,rows=permRows(),name=v.name.trim();if(!name)return err('اكتب اسم المستخدم.');
+  const see=rows.filter((x,i)=>v[`p${i}`]),edit=rows.filter((x,i)=>v[`p${i}`]==='edit'),d={name,see:see.map(x=>x.k),edit:edit.map(x=>x.k),pages:[...new Set(edit.map(x=>x.page))],del:!!v.del,on:id?!!v.on:true};
+  if(!see.length&&d.on)return err('اختر فرعًا واحدًا على الأقل.');if(!navigator.onLine)return err('إضافة المستخدمين وتعديلهم يحتاج إلى الإنترنت.');
+  const b=$('.btn.main',f);b.disabled=true;err('جارٍ الحفظ…');
+  const put=(uid,x)=>{const w=C.F.writeBatch(C.db);w.set(memRef(uid),x,{merge:true});return within(w.commit(),20000)};
+  try{
+    if(id)await put(id,d);
+    else{const user=v.user.trim().toLowerCase();if(!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(user))throw {m:'اسم الدخول 3 أحرف إنجليزية أو أرقام على الأقل، دون مسافات.'};if(v.pass.length<8)throw {m:'كلمة السر 8 أحرف على الأقل.'};
+      if(mailOf(user)===C.user.email)throw {m:'هذا اسم دخولك أنت. اختر اسمًا آخر.'};
+      /* تطبيق ثانٍ مؤقت، حتى لا يخرج المدير من حسابه عند إنشاء الحساب الجديد */
+      const app=C.A.initializeApp(C.cfg,'new-'+uid()),au=C.U.initializeAuth(app,{persistence:C.U.inMemoryPersistence});
+      try{const c=await C.U.createUserWithEmailAndPassword(au,mailOf(user),v.pass);
+        try{await put(c.user.uid,{...d,user})}catch(e){await C.U.deleteUser(c.user).catch(()=>{});throw e}
+        for(const o of C.mems.filter(x=>x.user===user&&x.id!==c.user.uid)){const w=C.F.writeBatch(C.db);w.delete(memRef(o.id));w.commit().catch(()=>{})}
+      }finally{C.A.deleteApp(app).catch(()=>{})}}
+    D.close();dUsers();toast(id?'حُفظت الصلاحيات':'أضيف المستخدم. أعطه اسم الدخول وكلمة السر.');publish();
+  }catch(e){b.disabled=false;err(e.m||(/email-already/.test(e.code||'')?'اسم الدخول مستخدم من قبل. اختر اسمًا آخر، أو عدّل المستخدم الموجود.':e.code==='permission-denied'?'لم تسمح قاعدة البيانات بالحفظ. راجع صفحة Rules.':authErr(e)))}
+}
+function dSettings(){showDlg(C&&C.mem?`<h2 id="dlgT">حسابك</h2>${accHTML()}<div class="bar" style="margin-bottom:0"><button class="btn" data-a="x">إغلاق</button></div>`:`<form id="setForm"><h2 id="dlgT">الإعدادات والنسخ</h2><div class="grid2"><label class="f">اسم الموقع<input name="name" value="${esc(S.name)}" maxlength="50"></label><label class="f">اسم الجرد الأول<input name="main" value="${esc(S.main)}" maxlength="30"></label><label class="f">العملة<input name="cur" value="${esc(S.cur)}" maxlength="8"></label></div>${actions('حفظ الإعدادات')}</form>
+  ${C?`<hr><h2>الحساب</h2>${accHTML()}`:''}
   <hr><h2>النسخة الاحتياطية</h2><p class="note">${C?'بياناتك محفوظة على حسابك وتظهر على كل أجهزتك. نزّل نسخة بعد كل جرد للاحتياط.':'بياناتك محفوظة في متصفح هذا الجهاز فقط. نزّل نسخة بعد كل جرد، واستخدمها لنقل البيانات إلى جهاز آخر.'}${C?' النسخة العادية لا تشمل محتوى مرفقات الطلبات.':''}</p>
   <div class="bar" style="margin-bottom:0"><button class="btn" data-a="backup">تنزيل نسخة</button>${C&&S.orders.some(o=>(o.files||[]).length)?'<button class="btn" data-a="backupfull">تنزيل نسخة مع المرفقات</button>':''}<button class="btn" data-a="restore">استعادة نسخة</button></div>`)}
 
@@ -915,12 +1031,13 @@ async function backupFull(){const fs=S.orders.flatMap(o=>o.files||[]),blobs={},m
     try{const ps=[];for(let i=0;i<f.parts;i++){const x=await within(C.F.getDoc(partRef(f.id,i)),60000);if(!x.exists())throw 0;ps.push(x.data().b.toBase64())}blobs[f.id]=ps}catch(e){miss.push(f.name)}}
   download(`نسخة-كاملة-${today()}.json`,JSON.stringify({...JSON.parse(snap),blobs}),'application/json');
   toast(miss.length?`نُزّلت النسخة دون ${miss.length} من المرفقات تعذّر تحميلها: ${miss.join('، ')}`:'نُزّلت النسخة مع المرفقات')}
-async function putBlobs(blobs){const fs=S.orders.flatMap(o=>o.files||[]).filter(f=>Array.isArray(blobs[f.id])&&blobs[f.id].length===f.parts),miss=[];let n=0;
+async function putBlobs(blobs){const kf=new Map(S.orders.flatMap(o=>(o.files||[]).map(f=>[f.id,kOf(o.page,o.branch)])));const fs=S.orders.flatMap(o=>o.files||[]).filter(f=>Array.isArray(blobs[f.id])&&blobs[f.id].length===f.parts),miss=[];let n=0;
   for(const f of fs){toast(`جارٍ استعادة المرفقات ${++n} من ${fs.length}… لا تغلق الصفحة`);
-    try{for(let i=0;i<f.parts;i++){const b=C.F.writeBatch(C.db);b.set(partRef(f.id,i),{b:C.F.Bytes.fromBase64String(blobs[f.id][i])});await within(b.commit(),60000)}}catch(e){miss.push(f.name)}}
+    try{for(let i=0;i<f.parts;i++){const b=C.F.writeBatch(C.db);b.set(partRef(f.id,i),{b:C.F.Bytes.fromBase64String(blobs[f.id][i]),key:kf.get(f.id)});await within(b.commit(),60000)}}catch(e){miss.push(f.name)}}
   if(fs.length)toast(miss.length?`تعذّرت استعادة ${miss.length} من المرفقات: ${miss.join('، ')}`:'استُعيدت النسخة مع مرفقاتها')}
 
 /* ---------- الأحداث ---------- */
+const MEMOK=new Set('x undotoast neworder olist oview oprint oedit osend wa copytxt addline rmline pick rmadd rmfile fopen cancelorder csvlist pastebuy got gotall csvbuy delorder hideprice reload logout yes settings print'.split(' '));
 function saveSoon(){if(!C)return save();if(!C.ready)return;clearTimeout(C.tm);C.tm=setTimeout(push,700);C.pending=true;$('#sync').textContent='جارٍ الحفظ…'}
 const flush=()=>{if(C&&C.tm)push()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});window.addEventListener('pagehide',flush);
@@ -933,7 +1050,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.sec){leaveEdit(()=>{B={mode:'list',id:null};goSec(b.dataset.sec)});return}
   if(b.dataset.tab){tab=b.dataset.tab;q='';render();return}
-  const a=b.dataset.a,id=b.dataset.id;if(!a)return;
+  const a=b.dataset.a,id=b.dataset.id;if(!a||(C&&C.mem&&!MEMOK.has(a)))return;
   if(a==='x')D.close();
   else if(a==='undotoast'){const f=undoFn;$('#toast').hidden=true;f&&f()}
   else if(a==='page')dPage(id);
@@ -955,6 +1072,9 @@ document.addEventListener('click',e=>{
   else if(a==='pastebuy')dPasteBuy();
   else if(a==='hideprice'){delete B.price;render()}
   else if(a==='sups')dSups();
+  else if(a==='users')dUsers();
+  else if(a==='memnew')dMember();
+  else if(a==='memedit')dMember(id);
   else if(a==='supedit'){D.close();dSup(id)}
   else if(a==='supdel'){const x=S.sups.find(y=>y.id===id);D.close();ask('حذف المورد',`سيُحذف ${esc(x.name)} من قائمة الموردين. الطلبات السابقة لا تتغير.`,'حذف المورد',()=>{S.sups=S.sups.filter(y=>y.id!==id);save();render();dSups()})}
   else if(a==='got'){const l=curOrder().lines.find(x=>x.id===id);l.done=!l.done;save();render();const n=$(`[data-a=got][data-id="${esc(id)}"]`);n&&n.focus()}
@@ -1086,6 +1206,7 @@ document.addEventListener('submit',e=>{
     if(f.id==='taskEdit'){const t=S.tasks.find(x=>x.id===f.dataset.id);if(due===t.due&&t.day)d.day=t.day;Object.assign(t,d,{page:v.page});save();D.close();render();toast('حُفظ التعديل')}
     else{S.tasks.push({id:uid(),at:Date.now(),page:sec,...d,done:'',last:''});save();render();toast('أضيفت المهمة');$('#taskForm').elements.what.focus()}
   }else if(f.id==='orderForm'){saveOrder(f);
+  }else if(f.id==='memForm'){saveMember(f,v,err);
   }else if(f.id==='supAdd'){
     const l=v.t.split(/\r?\n/).map(x=>x.split('\t')[0].trim().slice(0,60)).filter(x=>x&&!/^(اسم )?(ال)?مورد(ين|ون)?$/.test(x));if(!l.length)return err('اكتب اسم مورد واحد على الأقل.');
     const n=addSups(l);if(n)save();D.close();render();dSups(n===l.length?`أضيف ${n}.`:`أضيف ${n}، و${l.length-n} مسجل من قبل.`);
