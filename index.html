@@ -658,8 +658,8 @@ function vItems(){
   if(!its().length)return emptyItems();
   const rows=its().filter(match).map(it=>{const c=calc(it);
     return `<tr><td class="w">${esc(it.name)}</td><td>${esc(it.cat)}</td><td>${esc(it.unit)}</td><td>${N(fm(it.cost))}</td><td>${N(fq(it.min))}</td><td>${N(fq(it.open))}</td><td>${N(fq(c.book))}${it.min&&c.book<=it.min?' <span class="low">اطلب</span>':''}</td><td><button class="link" data-a="item" data-id="${esc(it.id)}">تعديل</button></td></tr>`}).join('');
-  const oldP=its().filter(i=>i.cost>0&&!i.nv).length;
-  return `${oldP?`<div class="box" role="note"><div class="bh"><h3>أسعار ${N(oldP)} من الأصناف: قبل الضريبة أم شاملة؟</h3></div><div class="bb"><p class="note">هذه الأسعار سُجّلت قبل أن يصبح سعر التكلفة قبل الضريبة. راجع بعضها مع الفواتير ثم اختر:</p><div class="bar" style="margin-bottom:0"><button class="btn" data-a="vatcut">شاملة الضريبة، اخصم ${VAT}%</button><button class="btn" data-a="vatok">قبل الضريبة، اتركها كما هي</button></div></div></div>`:''}<div class="bar"><input class="grow" type="search" data-q placeholder="ابحث عن صنف أو قسم" aria-label="بحث" value="${esc(q)}"><button class="btn main" data-a="item">إضافة صنف</button><button class="btn" data-a="paste">لصق من Excel</button><button class="link bad" data-a="wipe">حذف كل الأصناف</button></div>
+  const oldL=its().filter(grossCost),oldP=oldL.length;
+  return `${oldP?`<div class="box" role="note"><div class="bh"><h3>راجع سعر ${N(oldP)} من الأصناف</h3></div><div class="bb"><p class="note">سعر هذه الأصناف يساوي السعر الشامل في طلب شراء قديم: ${esc(oldL.slice(0,12).map(i=>i.name).join('، '))}${oldP>12?' وغيرها':''}. إن كان شاملًا فاخصم الضريبة منه، وإلا فاتركه.</p><div class="bar" style="margin-bottom:0"><button class="btn" data-a="vatcut">شاملة الضريبة، اخصم ${VAT}%</button><button class="btn" data-a="vatok">قبل الضريبة، اتركها كما هي</button></div></div></div>`:''}<div class="bar"><input class="grow" type="search" data-q placeholder="ابحث عن صنف أو قسم" aria-label="بحث" value="${esc(q)}"><button class="btn main" data-a="item">إضافة صنف</button><button class="btn" data-a="paste">لصق من Excel</button><button class="link bad" data-a="wipe">حذف كل الأصناف</button></div>
   <div class="scroll"><table><thead><tr><th>الصنف</th><th>القسم</th><th>الوحدة</th><th>آخر سعر شراء قبل الضريبة (${esc(S.cur)})</th><th>حد الطلب</th><th>رصيد أول الفترة</th><th>الرصيد الدفتري</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8">لا يوجد صنف بهذا الاسم.</td></tr>'}</tbody></table></div>`;
 }
 function vHistory(){
@@ -718,6 +718,8 @@ function tick(id){
 const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
 /* price هو سعر الوحدة شامل الضريبة، وnet قبل الضريبة وهو الذي يدخل في تكلفة المخزون */
 const VAT=15,rate=l=>l.vat==null||l.vat===''?VAT:Number(l.vat),toNet=(p,v)=>r3(p/(1+v/100)),toGross=(n,v)=>r3(n*(1+v/100));
+/* صنف لم يُؤكَّد سعره بعد، وسعره يساوي السعر الشامل المكتوب له في طلب شراء */
+const grossCost=i=>i.cost>0&&!i.nv&&S.orders.some(o=>branchInv(o.page,o.branch)===invOf(i)&&o.lines.some(l=>l.price===i.cost&&netOf(l)!==l.price&&nk(l.name)===nk(i.name)));
 const netOf=l=>l.net!=null&&l.net!==''?Number(l.net):toNet(l.price,rate(l));
 const lineN=l=>r2(lineT(l)/(1+rate(l)/100));
 const ordN=o=>r2(o.lines.reduce((t,l)=>t+lineN(l),0));
@@ -772,9 +774,14 @@ function dSups(note){const l=[...S.sups].sort((a,b)=>a.name.localeCompare(b.name
    <ul class="files">${l.map(x=>`<li><span class="fn">${esc(x.name)}</span><button class="link" data-a="supedit" data-id="${esc(x.id)}" aria-label="تعديل ${esc(x.name)}">تعديل</button><button class="link bad" data-a="supdel" data-id="${esc(x.id)}" aria-label="حذف ${esc(x.name)}">حذف</button></li>`).join('')}</ul>`)}
 function dSup(id){const x=S.sups.find(y=>y.id===id),n=S.orders.filter(o=>o.lines.some(l=>l.sup===x.name)||o.def===x.name).length;
   showDlg(`<form id="supEdit" data-id="${esc(id)}" novalidate><h2 id="dlgT">تعديل اسم المورد</h2><label class="f">الاسم<input name="name" maxlength="60" value="${esc(x.name)}"></label>${n?`<p class="note" style="margin-top:.6rem">يتغير الاسم أيضًا في ${N(n)} من الطلبات السابقة.</p>`:''}${actions('حفظ الاسم')}</form>`)}
-/* آخر بيانات معروفة للصنف: من الطلبات السابقة ثم من أصناف الجرد */
-function known(name){for(const o of [...S.orders].sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at)){const l=o.lines.find(x=>x.name===name)||o.lines.find(x=>nk(x.name)===nk(name));if(l)return {unit:l.unit,price:l.price,net:netOf(l),vat:rate(l),sup:l.sup}}
-  const it=S.items.find(i=>i.name===name)||S.items.find(i=>nk(i.name)===nk(name));return it?{unit:it.unit,...(it.cost?it.nv?{price:toGross(it.cost,VAT),net:it.cost,vat:VAT}:{price:it.cost,net:toNet(it.cost,VAT),vat:VAT}:{price:''}),sup:''}:null}
+/* سعر الصنف المسجّل في جرد الفرع هو السعر قبل الضريبة، وتُضاف عليه الضريبة. وإن لم يكن له سعر في الجرد فمن آخر طلب شراء */
+function known(name,page=DR&&DR.page,branch=DR&&DR.branch){let last=null;
+  for(const o of [...S.orders].sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at)){last=o.lines.find(x=>x.name===name)||o.lines.find(x=>nk(x.name)===nk(name));if(last)break}
+  const inv=branchInv(page,branch),mine=inv?itemIn(inv,name):null,any=mine||S.items.find(i=>i.name===name)||S.items.find(i=>nk(i.name)===nk(name)),sup=last?last.sup:'',vat=last?rate(last):VAT;
+  const from=i=>({unit:i.unit,price:toGross(i.cost,vat),net:i.cost,vat,sup,base:'net'});
+  if(mine&&mine.cost>0)return from(mine);
+  if(last)return {unit:last.unit,price:last.price,net:netOf(last),vat,sup,base:'price'};
+  return any?any.cost>0?from(any):{unit:any.unit,price:'',sup}:null}
 const dl=(id,l)=>`<datalist id="${id}">${[...new Set(l)].filter(Boolean).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
 const allLines=()=>S.orders.flatMap(o=>o.lines);
 const filtered=pg=>S.orders.filter(o=>o.page===pg.id&&(!FL.from||o.date>=FL.from)&&(!FL.to||o.date<=FL.to)&&(!FL.branch||o.branch===FL.branch)&&(!FL.q||[o.no,ordTitle(o),...o.lines.flatMap(l=>[l.name,l.sup])].join(' ').toLowerCase().includes(FL.q.toLowerCase()))).sort((a,b)=>noN(a)-noN(b)||a.date.localeCompare(b.date)||a.at-b.at);
@@ -851,7 +858,7 @@ function autoSet(l,tr,f,v){l.auto=l.auto||{};const own=l[f]!==''&&l[f]===l.auto[
   l[f]=x;l.auto[f]=x;$(`[data-l=${f}]`,tr).value=x;if(f==='price')delete l.tot}
 function fillStock(l,tr){const st=stockOf(l.name.trim())||{};autoSet(l,tr,'av',st.av);autoSet(l,tr,'avU',st.u)}
 function fillLine(l,tr){const k=known(l.name.trim())||{};
-  autoSet(l,tr,'unit',k.unit);const had=l.price;autoSet(l,tr,'price',k.price||'');if(l.price!==had){l.vat=str(k.vat??VAT);l.net=l.price===''?'':str(k.net);l.base='price';showVat(l,tr)}autoSet(l,tr,'sup',DR.def?'':k.sup);
+  autoSet(l,tr,'unit',k.unit);const had=l.price;autoSet(l,tr,'price',k.price||'');if(l.price!==had){l.vat=str(k.vat??VAT);l.net=l.price===''?'':str(k.net);l.base=k.base||'price';showVat(l,tr)}autoSet(l,tr,'sup',DR.def?'':k.sup);
   l.filled=true;fillStock(l,tr);lineTotal(l,tr);
 }
 const draftVat=()=>{const n=r2(DR.lines.reduce((t,l)=>t+(dT(l)||0)/(1+rate(l)/100),0)),t=draftSum();return `قبل الضريبة ${N(fm(n))}، الضريبة ${N(fm(r2(t-n)))}`};
@@ -950,7 +957,7 @@ function readOrder(text){
     if(price!==null&&!okN(price))return {err:`السطر ${i+1} (${name}): سعر الوحدة يجب أن يكون رقمًا.`};
     const tot=num(g('tot')),d={qty,price:price??0},keep=okN(tot)&&r2(tot)!==lineC(d)?{tot:r2(tot)}:{};
     if(n1!==null&&!okN(n1))return {err:`السطر ${i+1} (${name}): السعر قبل الضريبة يجب أن يكون رقمًا.`};
-    out.push({id:uid(),name,qty,unit:g('unit'),price:price??0,net:n1??toNet(price??0,vat),vat,...keep,av:g('av'),avU:g('avU'),note:g('note'),sup:g('sup'),done:/تم/.test(g('st'))&&!/لم/.test(g('st'))})}
+    out.push({id:uid(),name,qty,unit:g('unit'),price:price??0,net:n1??toNet(price??0,vat),vat,...(price===null?{np:true}:{}),...keep,av:g('av'),avU:g('avU'),note:g('note'),sup:g('sup'),done:/تم/.test(g('st'))&&!/لم/.test(g('st'))})}
   return out.length?{lines:out,branch}:{err:'لم أجد أصنافًا في النص. انسخ الجدول مع صف العناوين ثم الصقه.'};
 }
 function dPasteBuy(){
@@ -1116,7 +1123,7 @@ document.addEventListener('click',e=>{
   else if(a==='backupfull'){D.close();backupFull()}
   else if(a==='backup'){backup();toast('نُزّلت النسخة')}
   else if(a==='wipe'){const mine=its(),mv=invMoves(),n=hist().length;ask(`حذف كل أصناف ${esc(invName())}`,`سيُحذف ${N(mine.length)} من الأصناف مع أعدادها${mv.length?` و${N(mv.length)} من حركات الفترة الحالية`:''}، ثم يبدأ هذا الفرع بجرد أولي جديد. ${n?'تقارير الجرد المقفلة تبقى في السجل. ':''}بقية الفروع لا تتأثر. ستُنزَّل نسخة احتياطية قبل الحذف.`,'تنزيل نسخة وحذف الأصناف',()=>{backup();const g=new Set(mine.map(i=>i.id));S.items=S.items.filter(i=>!g.has(i.id));S.moves=S.moves.filter(m=>!g.has(m.item));g.forEach(k=>delete S.counts[k]);q='';save();render();toast('حُذفت كل الأصناف. الصق القائمة الجديدة من Excel.')})}
-  else if(a==='vatcut'||a==='vatok'){const l=its().filter(i=>i.cost>0&&!i.nv),cut=a==='vatcut',x=l[0];ask(cut?'خصم الضريبة من الأسعار':'الأسعار قبل الضريبة',cut?`ستُقسم أسعار ${N(l.length)} من أصناف ${esc(invName())} على ${N(1+VAT/100)}. مثال: ${esc(x.name)} من ${N(fm(x.cost))} إلى ${N(fm(toNet(x.cost,VAT)))}. ستُنزَّل نسخة احتياطية أولًا.`:`لن يتغير سعر أي صنف في ${esc(invName())}، ولن يظهر هذا السؤال مرة أخرى لهذه الأصناف.`,cut?'تنزيل نسخة وخصم الضريبة':'تأكيد',()=>{if(cut)backup();for(const i of l){if(cut)i.cost=toNet(i.cost,VAT);i.nv=true}save();render();toast(cut?`خُصمت الضريبة من ${l.length} من الأسعار`:'حُفظ')})}
+  else if(a==='vatcut'||a==='vatok'){const l=its().filter(grossCost),cut=a==='vatcut',x=l[0];ask(cut?'خصم الضريبة من الأسعار':'الأسعار قبل الضريبة',cut?`ستُقسم أسعار ${N(l.length)} من أصناف ${esc(invName())} على ${N(1+VAT/100)}. مثال: ${esc(x.name)} من ${N(fm(x.cost))} إلى ${N(fm(toNet(x.cost,VAT)))}. ستُنزَّل نسخة احتياطية أولًا.`:`لن يتغير سعر أي صنف في ${esc(invName())}، ولن يظهر هذا السؤال مرة أخرى لهذه الأصناف.`,cut?'تنزيل نسخة وخصم الضريبة':'تأكيد',()=>{if(cut)backup();for(const i of l){if(cut)i.cost=toNet(i.cost,VAT);i.nv=true}save();render();toast(cut?`خُصمت الضريبة من ${l.length} من الأسعار`:'حُفظ')})}
   else if(a==='restore')$('#file').click();
 });
 document.addEventListener('input',e=>{
@@ -1125,7 +1132,7 @@ document.addEventListener('input',e=>{
     if(v===null||okN(v)){t.removeAttribute('aria-invalid');setCount(id,v)}else{t.setAttribute('aria-invalid','true')}}
   else if(t.matches('[data-l]')&&DR){const tr=t.closest('tr'),l=DR.lines.find(x=>x.id===tr.dataset.line),k=t.dataset.l;l[k]=t.value;DR.dirty=true;t.removeAttribute('aria-invalid');if(k==='net'||k==='vat'||k==='price')vatCalc(l,k,tr);if(k==='qty'||k==='net'||k==='vat'||k==='price'){delete l.tot;lineTotal(l,tr)}}
   else if(t.matches('#moveForm [name=price],#moveForm [name=gross]')){const o=t.form.elements[t.name==='price'?'gross':'price'],n=num(t.value);o.value=okN(n)?(t.name==='price'?toGross:toNet)(n,VAT):''}
-  else if(t.matches('[data-d]')&&DR){DR[t.dataset.d]=t.value;DR.dirty=true;if(t.dataset.d==='date'||t.dataset.d==='branch')$('#edT').innerHTML=titleH(DR);if(t.dataset.d==='branch')for(const l of DR.lines)if(l.filled)fillStock(l,$(`[data-line="${l.id}"]`));if(t.dataset.d==='def')document.querySelectorAll('[data-l=sup]').forEach(x=>x.placeholder=t.value)}
+  else if(t.matches('[data-d]')&&DR){DR[t.dataset.d]=t.value;DR.dirty=true;if(t.dataset.d==='date'||t.dataset.d==='branch')$('#edT').innerHTML=titleH(DR);if(t.dataset.d==='branch')for(const l of DR.lines)if(l.filled)fillLine(l,$(`[data-line="${l.id}"]`));if(t.dataset.d==='def')document.querySelectorAll('[data-l=sup]').forEach(x=>x.placeholder=t.value)}
   else if(t.matches('[data-fl=q]')){FL.q=t.value;const p=t.selectionStart;render();const n=$('[data-fl=q]');n.focus();try{n.setSelectionRange(p,p)}catch(_){}}
   else if(t.matches('[data-q]')){q=t.value;const p=t.selectionStart;render();const n=$('[data-q]');n.focus();try{n.setSelectionRange(p,p)}catch(_){}}
 });
@@ -1217,7 +1224,8 @@ document.addEventListener('submit',e=>{
     save();D.close();render();dSups();
   }else if(f.id==='pasteBuy'){
     const x=readOrder(v.t);if(x.err)return err(x.err);const bad=x.lines.filter(odd).length;
-    x.lines=x.lines.map(l=>newLine({...l,qty:str(l.qty),price:str(l.price),net:str(l.net),vat:str(l.vat)}));D.close();
+    const pg=DR?DR.page:sec,br=x.branch||(DR?DR.branch:editBranches(curPage())[0]);
+    x.lines=x.lines.map(({np,...l})=>{const k=np&&known(l.name,pg,br);return k&&k.price?{...l,price:k.price,net:k.net,vat:k.vat,unit:l.unit||k.unit,sup:l.sup||k.sup}:l}).map(l=>newLine({...l,qty:str(l.qty),price:str(l.price),net:str(l.net),vat:str(l.vat)}));D.close();
     if(DR){DR.lines=[...DR.lines.filter(l=>l.name.trim()||l.qty||l.price),...x.lines];if(x.branch)DR.branch=x.branch;DR.dirty=true;render()}else startEdit(null,x);
     toast(`أضيف ${x.lines.length} من الأصناف، والإجمالي ${fm(draftSum())}. راجعها ثم احفظ الطلب.${bad?` ${bad} منها إجماليه لا يساوي الكمية × السعر.`:''}`);
   }else if(f.id==='pageForm'){
