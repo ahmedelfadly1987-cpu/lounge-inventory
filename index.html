@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>جرد اللاونج</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/readex-pro@5/index.css">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#e9efed; --surface:#fff; --ink:#152625; --soft:#526563; --line:#c5d2cf;
+  --brand:#12504b; --on-brand:#fff; --tint:#d6e5e1;
+  --short:#a92739; --short-bg:#f8e3e5; --over:#7d5a0c; --over-bg:#f6ebce; --ok:#1d6b4f;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#11201f; --surface:#1a2d2b; --ink:#e8f0ee; --soft:#a3b8b4; --line:#35504c;
+  --brand:#8fd0c4; --on-brand:#0d2422; --tint:#264541;
+  --short:#ff9aa5; --short-bg:#48232a; --over:#ecc873; --over-bg:#433717; --ok:#8bd6b4;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.6 "Readex Pro Variable","Segoe UI",Tahoma,sans-serif;padding-bottom:6rem}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:68rem;margin:0 auto;padding-inline:1rem}
+.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;display:inline-block}
+
+header{padding-block:1.25rem .75rem}
+.top{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+h1{font-size:1.5rem;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+nav{display:flex;gap:.25rem;border-bottom:1px solid var(--line);margin-top:.75rem;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:.65rem .9rem;color:var(--soft);white-space:nowrap;min-height:2.75rem}
+nav button[aria-current]{color:var(--ink);border-color:var(--brand);font-weight:600}
+nav button:focus-visible{outline-offset:-3px}
+
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:.4rem;padding:.5rem 1rem;min-height:2.75rem}
+.btn:hover{border-color:var(--brand)}
+.btn.main{background:var(--brand);border-color:var(--brand);color:var(--on-brand);font-weight:600}
+.btn.bad{color:var(--short)}
+.btn:disabled{opacity:.5;cursor:default}
+.link{background:none;border:0;padding:.4rem .5rem;color:var(--brand);text-decoration:underline;text-underline-offset:.25em;min-height:2.5rem}
+.link.bad{color:var(--short)}
+.bar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-block:1rem}
+.bar .grow{flex:1 1 12rem}
+input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:.4rem;padding:.5rem .7rem;min-height:2.75rem;width:100%}
+input[type=checkbox]{width:1.2rem;height:1.2rem;min-height:0;accent-color:var(--brand)}
+.check{display:flex;gap:.5rem;align-items:center;min-height:2.75rem}
+label.f{display:block;font-size:.9rem;color:var(--soft)}
+label.f>input,label.f>select,label.f>textarea{color:var(--ink);font-size:1rem;margin-top:.2rem}
+
+/* شريط العد: علامة لكل صنف */
+.tally{margin-top:1.25rem}
+.tally .say{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1.5rem;align-items:baseline}
+.tally .say b{font-size:1.25rem;font-weight:600}
+.ticks{display:flex;gap:3px;height:2.4rem;margin-top:.5rem}
+.ticks i{flex:1 1 0;min-width:1px;border-radius:2px;background:var(--line);transition:background .2s}
+.ticks i.ok{background:var(--brand)}.ticks i.short{background:var(--short)}.ticks i.over{background:var(--over)}
+.key{display:flex;flex-wrap:wrap;gap:.2rem 1.1rem;font-size:.85rem;color:var(--soft);margin-top:.4rem}
+.key span::before{content:"";display:inline-block;width:.35rem;height:.9rem;border-radius:2px;margin-inline-end:.4rem;vertical-align:-.1rem;background:var(--c)}
+
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:.4rem;overflow:hidden}
+.cat{background:var(--tint);padding:.45rem 1rem;font-size:1rem;font-weight:600}
+.row{display:grid;grid-template-columns:minmax(10rem,1fr) 7rem 12rem 7rem 8rem;gap:.75rem;align-items:center;padding:.6rem 1rem;border-top:1px solid var(--line)}
+.blind .row{grid-template-columns:minmax(10rem,1fr) 12rem}
+.head{color:var(--soft);font-size:.85rem;border-top:0}
+.name{font-weight:550;overflow-wrap:anywhere}
+.sub{font-size:.85rem;color:var(--soft)}
+.low{color:var(--short);font-size:.85rem}
+.step{display:grid;grid-template-columns:2.75rem 1fr 2.75rem;border:1px solid var(--line);border-radius:.4rem;overflow:hidden;background:var(--bg)}
+.step button{border:0;background:none;font-size:1.3rem;line-height:1;min-height:2.75rem}
+.step button:hover{background:var(--tint)}
+.step input{border:0;border-inline:1px solid var(--line);border-radius:0;text-align:center;font-weight:600;padding:.25rem;direction:ltr;font-variant-numeric:tabular-nums}
+.step :focus-visible{outline-offset:-3px}
+.short{color:var(--short);font-weight:600}.over{color:var(--over);font-weight:600}.ok{color:var(--ok)}
+.lab{display:none}
+
+.close{display:flex;flex-wrap:wrap;gap:1rem 2.5rem;align-items:center;margin-top:1rem;padding:1rem;background:var(--surface);border:1px solid var(--line);border-radius:.4rem}
+.close dl{display:flex;flex-wrap:wrap;gap:.5rem 2rem;margin:0;flex:1 1 18rem}
+dt{font-size:.85rem;color:var(--soft)}dd{margin:0;font-weight:600;font-size:1.1rem}
+
+.scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:.4rem}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:start;padding:.6rem .8rem;border-top:1px solid var(--line);white-space:nowrap}
+td.w{white-space:normal;min-width:9rem;overflow-wrap:anywhere}
+thead th{border-top:0;font-size:.85rem;font-weight:500;color:var(--soft);background:var(--tint)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.8rem;align-items:end;margin-block:1rem;padding:1rem;background:var(--surface);border:1px solid var(--line);border-radius:.4rem}
+.form h2{grid-column:1/-1}
+h2{font-size:1.15rem;font-weight:600}
+.note{color:var(--soft);font-size:.9rem;max-width:42rem}
+.empty{padding:2.5rem 1rem;text-align:center;background:var(--surface);border:1px dashed var(--line);border-radius:.4rem;margin-top:1.25rem}
+.empty p{max-width:32rem;margin:.4rem auto 1.2rem;color:var(--soft)}
+.empty .bar{justify-content:center;margin:0}
+details.h{background:var(--surface);border:1px solid var(--line);border-radius:.4rem;margin-top:.75rem}
+details.h>summary{padding:.9rem 1rem;cursor:pointer;display:flex;flex-wrap:wrap;gap:.25rem 2rem;align-items:baseline;list-style:none}
+details.h>summary::-webkit-details-marker{display:none}
+details.h>summary::before{content:"+";font-weight:600;color:var(--brand);width:1rem}
+details.h[open]>summary::before{content:"−"}
+details.h .in{padding:0 1rem 1rem}
+details.h .scroll{border-radius:0}
+dialog{border:1px solid var(--line);border-radius:.6rem;background:var(--surface);color:var(--ink);width:min(34rem,calc(100vw - 2rem));padding:1.25rem;max-height:90vh;overflow:auto}
+dialog::backdrop{background:rgb(8 24 22/.55)}
+dialog h2{margin-bottom:.75rem}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.grid2 .all{grid-column:1/-1}
+.err{color:var(--short);min-height:1.6em;margin-top:.5rem}
+hr{border:0;border-top:1px solid var(--line);margin-block:1.25rem}
+#toast{position:fixed;inset-inline:1rem;bottom:1.25rem;margin-inline:auto;width:fit-content;max-width:calc(100% - 2rem);background:var(--ink);color:var(--bg);padding:.7rem 1.1rem;border-radius:.4rem;z-index:20}
+#warn{background:var(--short-bg);color:var(--short);padding:.7rem 1rem}
+
+@media (max-width:46rem){
+  .head{display:none}
+  .row,.blind .row{grid-template-columns:minmax(0,1fr) 10.5rem;gap:.4rem .75rem}
+  .row>.who{grid-column:1}.row>.step{grid-column:2;grid-row:1}
+  .row>.c{grid-row:2;font-size:.9rem}
+  .row>.c.b{grid-column:1}.row>.c.d{grid-column:2}
+  .row>.c.v{grid-row:3;grid-column:2}.row>.c.v:empty{display:none}
+  .row>.eq{grid-row:3;grid-column:1}
+  .lab{display:inline;color:var(--soft);font-weight:400}
+  .close .btn{width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+  :root{--bg:#fff;--surface:#fff;--ink:#000;--soft:#333;--line:#999;--tint:#eee;--short:#900;--over:#640;--ok:#040;--brand:#000}
+  body{padding:0;font-size:10pt}
+  nav,.btn,.link,.bar,#toast,.step button,details.h:not([open]){display:none!important}
+  .scroll{overflow:visible}th,td{padding:.25rem .4rem}
+}
+</style>
+</head>
+<body>
+<div id="warn" role="alert" hidden>المتصفح لا يسمح بحفظ البيانات هنا. افتح الموقع في نافذة عادية (غير خفية) قبل بدء الجرد.</div>
+<header class="wrap">
+  <div class="top"><h1 id="title"></h1><button class="btn" data-a="settings">الإعدادات والنسخ</button></div>
+  <nav aria-label="أقسام الموقع">
+    <button data-tab="count">الجرد</button><button data-tab="moves">الحركة</button>
+    <button data-tab="items">الأصناف</button><button data-tab="history">السجل</button>
+  </nav>
+</header>
+<main class="wrap" id="main"></main>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+const KEY='lounge-inventory-v1';
+const TYPES={in:'وارد',out:'منصرف',waste:'هالك'};
+const STARTER=[
+ ['معسل','معسل تفاحتين','علبة'],['معسل','معسل عنب نعناع','علبة'],['معسل','معسل علك','علبة'],
+ ['مستلزمات الشيشة','فحم','كرتون'],['مستلزمات الشيشة','قصدير','رول'],['مستلزمات الشيشة','ليّات','حبة'],['مستلزمات الشيشة','مباسم','حبة'],['مستلزمات الشيشة','رؤوس شيشة','حبة'],
+ ['مشروبات باردة','مياه','كرتون'],['مشروبات باردة','مشروبات غازية','كرتون'],['مشروبات باردة','عصائر','كرتون'],['مشروبات باردة','مشروبات طاقة','كرتون'],
+ ['مشروبات ساخنة','بن','كجم'],['مشروبات ساخنة','شاي','علبة'],['مشروبات ساخنة','حليب','لتر'],['مشروبات ساخنة','سكر','كجم'],
+ ['مأكولات وتسالي','مكسرات','كجم'],['مأكولات وتسالي','شيبس','كرتون'],
+ ['مستهلكات','أكواب ورقية','كرتون'],['مستهلكات','مناديل','كرتون'],['مستهلكات','أكياس نفايات','رول']
+];
+const blank=()=>({v:1,name:'جرد اللاونج',cur:'ر.س',blind:false,items:[],moves:[],counts:{},history:[]});
+let S=blank(),tab='count',q='',canSave=true;
+
+/* ---------- أدوات ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const today=()=>new Date().toLocaleDateString('en-CA');
+const r3=n=>{const x=Math.round((n+Number.EPSILON)*1000)/1000;return x===0?0:x};
+const fq=n=>n.toLocaleString('en-US',{maximumFractionDigits:3});
+const fm=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const N=s=>`<span class="num">${s}</span>`;
+const M=n=>`${N(fm(n))} ${esc(S.cur)}`;
+const sg=(n,f)=>(n>0?'+':'')+f(n);
+const kind=d=>d<0?'short':d>0?'over':'ok';
+/* يقبل الأرقام العربية والإنجليزية؛ فارغ = null، غير صالح = NaN */
+function num(v){
+  let s=String(v??'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/٫/g,'.').replace(/[٬\s\u200e\u200f]/g,'').replace(/،/g,',');
+  if(s==='')return null;
+  if(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,'');
+  else s=s.replace(',','.');
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(s)?r3(Number(s)):NaN;
+}
+const okN=n=>n!==null&&!Number.isNaN(n)&&n>=0;
+
+/* ---------- الحفظ ---------- */
+function valid(d){return d&&typeof d==='object'&&Array.isArray(d.items)&&Array.isArray(d.moves)&&Array.isArray(d.history)&&d.counts&&typeof d.counts==='object'}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(valid(d))S={...blank(),...d}}catch(e){}
+  try{localStorage.setItem(KEY+'-t','1');localStorage.removeItem(KEY+'-t')}catch(e){canSave=false;$('#warn').hidden=false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));canSave=true;$('#warn').hidden=true}catch(e){canSave=false;$('#warn').hidden=false}}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function csv(rows){return '\ufeff'+rows.map(r=>r.map(c=>{let s=typeof c==='number'?String(c):String(c??'');if(typeof c!=='number'&&/^[=+\-@\t]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n')}
+
+/* ---------- الحسابات ---------- */
+function calc(it){
+  const m={in:0,out:0,waste:0};
+  for(const x of S.moves)if(x.item===it.id)m[x.type]+=x.qty;
+  const book=r3(it.open+m.in-m.out-m.waste);
+  const actual=S.counts[it.id]??null;
+  const diff=actual===null?null:r3(actual-book);
+  return {in:r3(m.in),out:r3(m.out),waste:r3(m.waste),book,actual,diff,val:diff===null?null:diff*it.cost};
+}
+function totals(){
+  let t={n:S.items.length,done:0,short:0,over:0,stock:0,waste:0};
+  for(const it of S.items){const c=calc(it);t.stock+=(c.actual??c.book)*it.cost;t.waste+=c.waste*it.cost;
+    if(c.actual!==null){t.done++;if(c.val<0)t.short+=c.val;else t.over+=c.val}}
+  t.net=t.short+t.over;return t;
+}
+function groups(list){const g=new Map();for(const it of list){const k=it.cat||'بدون قسم';if(!g.has(k))g.set(k,[]);g.get(k).push(it)}return g}
+const match=it=>!q||(it.name+' '+it.cat).toLowerCase().includes(q.toLowerCase());
+
+/* ---------- الشاشات ---------- */
+function render(){
+  document.title=S.name;$('#title').textContent=S.name;
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  $('#main').innerHTML={count:vCount,moves:vMoves,items:vItems,history:vHistory}[tab]();
+}
+const emptyItems=()=>`<div class="empty"><h2>أضف أصناف اللاونج أولًا</h2><p>ابدأ بقائمة جاهزة من ${STARTER.length} صنفًا شائعًا وعدّلها، أو الصق أصنافك من Excel، أو أضفها صنفًا صنفًا.</p>
+  <div class="bar"><button class="btn main" data-a="starter">ابدأ بالقائمة الجاهزة</button><button class="btn" data-a="paste">لصق من Excel</button><button class="btn" data-a="item">إضافة صنف</button></div></div>`;
+
+function tallyHTML(){
+  const t=totals();
+  const ticks=S.items.map(it=>{const c=calc(it);const k=c.actual===null?'':S.blind?'ok':kind(c.diff);return `<i class="${k}" title="${esc(it.name)}"></i>`}).join('');
+  return `<div class="say"><b>تم عدّ ${N(t.done)} من ${N(t.n)}</b>${S.history[0]?`<span class="sub">آخر إقفال: ${N(esc(S.history[0].date))}</span>`:''}</div>
+  <div class="ticks" aria-hidden="true">${ticks}</div>
+  <div class="key"><span style="--c:var(--line)">لم يُعد</span>${S.blind?'<span style="--c:var(--brand)">تم العد</span>':'<span style="--c:var(--brand)">مطابق</span><span style="--c:var(--short)">عجز</span><span style="--c:var(--over)">زيادة</span>'}</div>`;
+}
+function closeHTML(){
+  const t=totals();
+  const d=S.blind?`<div><dt>الأصناف المتبقية</dt><dd>${N(t.n-t.done)}</dd></div>`:
+   `<div><dt>قيمة العجز</dt><dd class="${t.short<0?'short':''}">${M(t.short)}</dd></div><div><dt>قيمة الزيادة</dt><dd class="${t.over>0?'over':''}">${N(sg(t.over,fm))} ${esc(S.cur)}</dd></div>
+    <div><dt>صافي الفرق</dt><dd>${N(sg(t.net,fm))} ${esc(S.cur)}</dd></div><div><dt>قيمة المخزون</dt><dd>${M(t.stock)}</dd></div>`;
+  return `<dl>${d}</dl><button class="btn main" data-a="close" ${t.done?'':'disabled'}>إقفال الجرد</button>`;
+}
+function cells(it){
+  const c=calc(it);if(S.blind)return '';
+  const d=c.diff===null?'':c.diff===0?'<span class="ok">مطابق</span>':`<span class="${kind(c.diff)}">${c.diff<0?'عجز':'زيادة'} ${N(fq(Math.abs(c.diff)))}</span>`;
+  return {d,v:c.diff?`<span class="${kind(c.diff)}">${N(sg(c.val,fm))}</span>`:''};
+}
+function vCount(){
+  if(!S.items.length)return emptyItems();
+  const list=S.items.filter(match);let h='';
+  for(const [k,its] of groups(list)){
+    h+=`<h2 class="cat">${esc(k)}</h2>`;
+    for(const it of its){const c=calc(it),x=cells(it);
+      h+=`<div class="row" data-id="${it.id}"><div class="who"><div class="name">${esc(it.name)}</div><div class="sub">${esc(it.unit)}</div></div>
+      ${S.blind?'':`<div class="c b"><span class="lab">دفتري: </span>${N(fq(c.book))}${it.min&&c.book<=it.min?'<div class="low">وصل حد الطلب</div>':''}</div>`}
+      <div class="step"><button data-a="plus" aria-label="زيادة ${esc(it.name)}">+</button><input data-count inputmode="decimal" autocomplete="off" value="${c.actual??''}" placeholder="–" aria-label="العدد الفعلي: ${esc(it.name)}"><button data-a="minus" aria-label="إنقاص ${esc(it.name)}">−</button></div>
+      ${S.blind?'':`<div class="c d">${x.d}</div><div class="c v">${x.v}</div>`}</div>`}
+  }
+  return `<section class="tally" id="tally">${tallyHTML()}</section>
+  <div class="bar"><input class="grow" type="search" data-q placeholder="ابحث عن صنف أو قسم" aria-label="بحث" value="${esc(q)}">
+    <label class="check"><input type="checkbox" data-blind ${S.blind?'checked':''}> إخفاء الرصيد الدفتري أثناء العد</label></div>
+  <div class="sheet ${S.blind?'blind':''}"><div class="row head"><div>الصنف</div>${S.blind?'':'<div>الرصيد الدفتري</div>'}<div>العدد الفعلي</div>${S.blind?'':`<div>الفرق</div><div>قيمة الفرق (${esc(S.cur)})</div>`}</div>
+  ${h||'<p class="row">لا يوجد صنف بهذا الاسم.</p>'}</div>
+  <section class="close" id="close">${closeHTML()}</section>`;
+}
+function opts(sel){let h='<option value="">اختر الصنف</option>';for(const [k,its] of groups(S.items))h+=`<optgroup label="${esc(k)}">${its.map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${esc(i.name)} (${esc(i.unit)})</option>`).join('')}</optgroup>`;return h}
+let last={type:'in',date:''};
+function vMoves(){
+  if(!S.items.length)return emptyItems();
+  const by=new Map(S.items.map(i=>[i.id,i]));
+  const rows=[...S.moves].sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at).map(m=>{const i=by.get(m.item);
+    return `<tr><td>${N(m.date)}</td><td>${TYPES[m.type]}</td><td class="w">${esc(i.name)}</td><td>${N(fq(m.qty))} ${esc(i.unit)}</td><td>${N(fm(m.qty*i.cost))}</td><td class="w">${esc(m.note)}</td><td><button class="link bad" data-a="delmove" data-id="${m.id}">حذف</button></td></tr>`}).join('');
+  return `<form class="form" id="moveForm" novalidate><h2>تسجيل حركة</h2>
+    <label class="f">النوع<select name="type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${k===last.type?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label class="f">الصنف<select name="item">${opts()}</select></label>
+    <label class="f">الكمية<input name="qty" inputmode="decimal" autocomplete="off"></label>
+    <label class="f">التاريخ<input name="date" type="date" value="${last.date||today()}"></label>
+    <label class="f">ملاحظة (اختياري)<input name="note" maxlength="120" placeholder="رقم فاتورة، سبب الهالك"></label>
+    <button class="btn main">تسجيل الحركة</button></form>
+  <h2>حركات الفترة الحالية</h2>
+  ${rows?`<div class="bar"><button class="btn" data-a="csvmoves">تنزيل Excel (CSV)</button></div><div class="scroll"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>الصنف</th><th>الكمية</th><th>القيمة (${esc(S.cur)})</th><th>ملاحظة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="note">لا توجد حركات منذ آخر إقفال. سجّل المشتريات كوارد، والمبيعات والاستهلاك كمنصرف، والتالف كهالك.</p>'}`;
+}
+function vItems(){
+  if(!S.items.length)return emptyItems();
+  const rows=S.items.filter(match).map(it=>{const c=calc(it);
+    return `<tr><td class="w">${esc(it.name)}</td><td>${esc(it.cat)}</td><td>${esc(it.unit)}</td><td>${N(fm(it.cost))}</td><td>${N(fq(it.min))}</td><td>${N(fq(it.open))}</td><td>${N(fq(c.book))}${it.min&&c.book<=it.min?' <span class="low">اطلب</span>':''}</td><td><button class="link" data-a="item" data-id="${it.id}">تعديل</button></td></tr>`}).join('');
+  return `<div class="bar"><input class="grow" type="search" data-q placeholder="ابحث عن صنف أو قسم" aria-label="بحث" value="${esc(q)}"><button class="btn main" data-a="item">إضافة صنف</button><button class="btn" data-a="paste">لصق من Excel</button></div>
+  <div class="scroll"><table><thead><tr><th>الصنف</th><th>القسم</th><th>الوحدة</th><th>التكلفة (${esc(S.cur)})</th><th>حد الطلب</th><th>رصيد أول الفترة</th><th>الرصيد الدفتري</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8">لا يوجد صنف بهذا الاسم.</td></tr>'}</tbody></table></div>`;
+}
+function vHistory(){
+  if(!S.history.length)return `<div class="empty"><h2>لا يوجد جرد مقفل بعد</h2><p>بعد إقفال أول جرد يظهر هنا تقريره كاملًا مع العجز والزيادة، ويمكنك تنزيله أو طباعته.</p><div class="bar"><button class="btn main" data-tab="count">ابدأ العد</button></div></div>`;
+  return `<div style="height:.5rem"></div>`+S.history.map((h,i)=>`<details class="h" ${i===0?'open':''}><summary><b>${N(esc(h.date))}</b><span>${esc(h.by||'')}</span><span>صافي الفرق: <span class="${kind(h.t.net)}">${N(sg(h.t.net,fm))} ${esc(h.cur)}</span></span><span>المخزون: ${N(fm(h.t.stock))} ${esc(h.cur)}</span></summary>
+   <div class="in">${h.note?`<p class="note">${esc(h.note)}</p>`:''}
+   <div class="bar"><button class="btn" data-a="csvhist" data-id="${h.id}">تنزيل Excel (CSV)</button><button class="btn" data-a="print">طباعة</button>${i===0&&h.before?`<button class="link bad" data-a="undo">التراجع عن هذا الإقفال</button>`:''}</div>
+   <div class="scroll"><table><thead><tr>${HC.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${h.rows.map(r=>`<tr><td class="w">${esc(r.name)}</td><td>${esc(r.unit)}</td><td>${N(fm(r.cost))}</td><td>${N(fq(r.open))}</td><td>${N(fq(r.in))}</td><td>${N(fq(r.out))}</td><td>${N(fq(r.waste))}</td><td>${N(fq(r.book))}</td><td>${r.actual===null?'لم يُعد':N(fq(r.actual))}</td><td class="${r.diff?kind(r.diff):''}">${r.diff===null?'':N(sg(r.diff,fq))}</td><td class="${r.diff?kind(r.diff):''}">${r.val===null?'':N(sg(r.val,fm))}</td></tr>`).join('')}</tbody></table></div>
+   <div class="bar sub"><span>العجز: ${N(fm(h.t.short))}</span><span>الزيادة: ${N(sg(h.t.over,fm))}</span><span>الهالك: ${N(fm(h.t.waste))}</span></div></div></details>`).join('');
+}
+const HC=['الصنف','الوحدة','التكلفة','أول الفترة','وارد','منصرف','هالك','دفتري','فعلي','الفرق','قيمة الفرق'];
+
+/* ---------- النوافذ ---------- */
+const D=$('#dlg');
+function open(html){D.innerHTML=html;D.showModal()}
+const actions=(main,extra='')=>`<div class="err" role="alert"></div><div class="bar" style="margin-bottom:0"><button class="btn main">${main}</button><button type="button" class="btn" data-a="x">إلغاء</button>${extra}</div>`;
+let onYes=null;
+function ask(title,text,yes,fn){onYes=fn;open(`<h2 id="dlgT">${title}</h2><p>${text}</p><div class="bar" style="margin-bottom:0"><button class="btn main" data-a="yes">${yes}</button><button class="btn" data-a="x">إلغاء</button></div>`)}
+function dItem(id){
+  const it=S.items.find(i=>i.id===id)||{name:'',cat:'',unit:'حبة',cost:'',min:'',open:''};
+  const cats=[...new Set([...S.items.map(i=>i.cat),...STARTER.map(s=>s[0])])].filter(Boolean);
+  open(`<form id="itemForm" data-id="${id||''}" novalidate><h2 id="dlgT">${id?'تعديل صنف':'إضافة صنف'}</h2><div class="grid2">
+   <label class="f all">اسم الصنف<input name="name" value="${esc(it.name)}" maxlength="80"></label>
+   <label class="f">القسم<input name="cat" list="cats" value="${esc(it.cat)}" maxlength="40"></label><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+   <label class="f">الوحدة<input name="unit" value="${esc(it.unit)}" maxlength="20"></label>
+   <label class="f">تكلفة الوحدة (${esc(S.cur)})<input name="cost" inputmode="decimal" value="${it.cost}"></label>
+   <label class="f">حد الطلب<input name="min" inputmode="decimal" value="${it.min}"></label>
+   <label class="f all">رصيد أول الفترة<input name="open" inputmode="decimal" value="${it.open}"></label></div>
+   ${actions(id?'حفظ التعديل':'إضافة الصنف',id?`<button type="button" class="link bad" data-a="delitem" data-id="${id}">حذف الصنف</button>`:'')}</form>`);
+}
+function dPaste(){open(`<form id="pasteForm"><h2 id="dlgT">لصق الأصناف من Excel</h2><p class="note">انسخ الأعمدة بهذا الترتيب: الصنف، القسم، الوحدة، التكلفة، حد الطلب، الرصيد. الصنف فقط مطلوب، والصنف الموجود بنفس الاسم تُحدَّث بياناته.</p>
+  <label class="f" style="margin-top:.75rem">الأصناف<textarea name="t" rows="8" placeholder="معسل تفاحتين&#9;معسل&#9;علبة&#9;…"></textarea></label>${actions('إضافة الأصناف')}</form>`)}
+function dClose(){const t=totals(),left=t.n-t.done;
+  open(`<form id="closeForm"><h2 id="dlgT">إقفال الجرد</h2><p>${left?`لم يُعد ${N(left)} من الأصناف، وسيُرحَّل رصيدها الدفتري كما هو. `:''}العدد الفعلي يصبح رصيد أول الفترة الجديدة، وتنتقل الحركات إلى السجل.</p>
+  <div class="grid2" style="margin-top:.75rem"><label class="f">تاريخ الجرد<input type="date" name="date" value="${today()}"></label><label class="f">القائم بالجرد<input name="by" maxlength="60" value="${esc(S.history[0]?.by||'')}"></label><label class="f all">ملاحظة (اختياري)<input name="note" maxlength="200"></label></div>${actions('إقفال الجرد')}</form>`)}
+function dSettings(){open(`<form id="setForm"><h2 id="dlgT">الإعدادات والنسخ</h2><div class="grid2"><label class="f">اسم الموقع<input name="name" value="${esc(S.name)}" maxlength="50"></label><label class="f">العملة<input name="cur" value="${esc(S.cur)}" maxlength="8"></label></div>${actions('حفظ الإعدادات')}</form>
+  <hr><h2>النسخة الاحتياطية</h2><p class="note">بياناتك محفوظة في متصفح هذا الجهاز فقط. نزّل نسخة بعد كل جرد، واستخدمها لنقل البيانات إلى جهاز آخر.</p>
+  <div class="bar" style="margin-bottom:0"><button class="btn" data-a="backup">تنزيل نسخة</button><button class="btn" data-a="restore">استعادة نسخة</button></div>`)}
+
+/* ---------- الأحداث ---------- */
+function setCount(id,v){if(v===null)delete S.counts[id];else S.counts[id]=v;save();
+  const row=$(`.row[data-id="${id}"]`),it=S.items.find(i=>i.id===id);
+  if(row&&!S.blind){const x=cells(it);$('.d',row).innerHTML=x.d;$('.v',row).innerHTML=x.v}
+  $('#tally').innerHTML=tallyHTML();$('#close').innerHTML=closeHTML()}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.tab){tab=b.dataset.tab;q='';render();return}
+  const a=b.dataset.a,id=b.dataset.id;if(!a)return;
+  if(a==='x')D.close();
+  else if(a==='yes'){const f=onYes;D.close();f&&f()}
+  else if(a==='plus'||a==='minus'){const row=b.closest('.row'),i=row.dataset.id,c=S.counts[i]??null;
+    if(a==='minus'&&(c===null||c===0))return;
+    const v=Math.max(0,r3((c??0)+(a==='plus'?1:-1)));const inp=$('input',row);inp.value=v;inp.removeAttribute('aria-invalid');setCount(i,v)}
+  else if(a==='starter'){S.items=STARTER.map(([cat,name,unit])=>({id:uid(),name,cat,unit,cost:0,min:0,open:0}));save();tab='items';render();toast('أضيفت القائمة. أدخل التكلفة ورصيد أول الفترة لكل صنف.')}
+  else if(a==='item')dItem(id);
+  else if(a==='paste')dPaste();
+  else if(a==='close')dClose();
+  else if(a==='settings')dSettings();
+  else if(a==='delmove'){const m=S.moves.find(x=>x.id===id),it=S.items.find(i=>i.id===m.item);ask('حذف الحركة',`${TYPES[m.type]} ${N(fq(m.qty))} ${esc(it.unit)} من ${esc(it.name)}. لا يمكن استرجاعها.`,'حذف الحركة',()=>{S.moves=S.moves.filter(x=>x.id!==id);save();render();toast('حُذفت الحركة')})}
+  else if(a==='delitem'){const it=S.items.find(i=>i.id===id);D.close();ask('حذف الصنف',`سيُحذف ${esc(it.name)} مع حركاته في الفترة الحالية. التقارير المقفلة لا تتأثر.`,'حذف الصنف',()=>{S.items=S.items.filter(i=>i.id!==id);S.moves=S.moves.filter(m=>m.item!==id);delete S.counts[id];save();render();toast('حُذف الصنف')})}
+  else if(a==='csvmoves'){const by=new Map(S.items.map(i=>[i.id,i]));download(`حركات-${today()}.csv`,csv([['التاريخ','النوع','الصنف','الوحدة','الكمية','التكلفة','القيمة','ملاحظة'],...S.moves.map(m=>{const i=by.get(m.item);return [m.date,TYPES[m.type],i.name,i.unit,m.qty,i.cost,Number((m.qty*i.cost).toFixed(2)),m.note]})]),'text/csv;charset=utf-8')}
+  else if(a==='csvhist'){const h=S.history.find(x=>x.id===id);download(`جرد-${h.date}.csv`,csv([['القسم',...HC],...h.rows.map(r=>[r.cat,r.name,r.unit,r.cost,r.open,r.in,r.out,r.waste,r.book,r.actual===null?'لم يُعد':r.actual,r.diff??'',r.val===null?'':Number(r.val.toFixed(2))])]),'text/csv;charset=utf-8')}
+  else if(a==='print')window.print();
+  else if(a==='undo')ask('التراجع عن الإقفال','يعود الجرد مفتوحًا بأعداده وحركاته، ويُحذف تقريره من السجل. أي أعداد أدخلتها بعد الإقفال ستُستبدل.','التراجع عن الإقفال',()=>{const h=S.history.shift(),ids=new Set(S.items.map(i=>i.id));
+    for(const it of S.items)if(it.id in h.before.open)it.open=h.before.open[it.id];
+    S.moves=[...h.before.moves.filter(m=>ids.has(m.item)),...S.moves];S.counts=Object.fromEntries(Object.entries(h.before.counts).filter(([k])=>ids.has(k)));save();tab='count';render();toast('عاد الجرد مفتوحًا')});
+  else if(a==='backup'){download(`نسخة-جرد-${today()}.json`,JSON.stringify(S),'application/json');toast('نُزّلت النسخة')}
+  else if(a==='restore')$('#file').click();
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.matches('[data-count]')){const v=num(t.value),id=t.closest('.row').dataset.id;
+    if(v===null||okN(v)){t.removeAttribute('aria-invalid');setCount(id,v)}else{t.setAttribute('aria-invalid','true')}}
+  else if(t.matches('[data-q]')){q=t.value;const p=t.selectionStart;render();const n=$('[data-q]');n.focus();try{n.setSelectionRange(p,p)}catch(_){}}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.matches('[data-blind]')){S.blind=t.checked;save();render()}
+  else if(t.matches('[data-count]')&&t.getAttribute('aria-invalid')){t.value=S.counts[t.closest('.row').dataset.id]??'';t.removeAttribute('aria-invalid');toast('اكتب رقمًا صفرًا أو أكبر')}
+  else if(t.id==='file'){const f=t.files[0];t.value='';if(!f)return;f.text().then(x=>{let d;try{d=JSON.parse(x)}catch(_){}
+    D.close();if(!valid(d)){toast('هذا الملف ليس نسخة من هذا الموقع. اختر ملف JSON الذي نزّلته من هنا.');return}
+    ask('استعادة النسخة',`ستُستبدل كل البيانات الحالية بنسخة فيها ${N(d.items.length)} صنفًا و${N(d.history.length)} جردًا مقفلًا.`,'استعادة النسخة',()=>{S={...blank(),...d};save();render();toast('استُعيدت النسخة')})})}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-count]')){const a=[...document.querySelectorAll('[data-count]')];const n=a[a.indexOf(e.target)+1];if(n){n.focus();n.select()}}});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));const err=m=>{const x=$('.err',f);x?x.textContent=m:toast(m)};
+  if(f.id==='itemForm'){
+    const name=v.name.trim(),id=f.dataset.id;if(!name)return err('اكتب اسم الصنف.');
+    if(S.items.some(i=>i.name===name&&i.id!==id))return err('يوجد صنف بهذا الاسم.');
+    const [cost,min,opn]=[v.cost,v.min,v.open].map(x=>num(x)??0);if(![cost,min,opn].every(okN))return err('التكلفة وحد الطلب والرصيد أرقام صفر أو أكبر.');
+    const d={name,cat:v.cat.trim(),unit:v.unit.trim()||'حبة',cost,min,open:opn};
+    if(id)Object.assign(S.items.find(i=>i.id===id),d);else S.items.push({id:uid(),...d});
+    save();D.close();render();toast(id?'حُفظ التعديل':'أضيف الصنف');
+  }else if(f.id==='moveForm'){
+    const qty=num(v.qty);if(!v.item)return err('اختر الصنف.');if(!okN(qty)||qty===0)return err('اكتب كمية أكبر من صفر.');if(!v.date)return err('اختر التاريخ.');
+    S.moves.push({id:uid(),at:Date.now(),type:v.type,item:v.item,qty,date:v.date,note:v.note.trim()});last={type:v.type,date:v.date===today()?'':v.date};save();render();
+    const it=S.items.find(i=>i.id===v.item),bk=calc(it).book;toast(bk<0?`سُجّلت، لكن رصيد ${it.name} الدفتري أصبح بالسالب. راجع الوارد.`:`سُجّلت الحركة. رصيد ${it.name}: ${fq(bk)}`);$('[name=item]').focus();
+  }else if(f.id==='pasteForm'){
+    const lines=v.t.split(/\r?\n/).filter(l=>l.trim());const out=[];
+    for(let i=0;i<lines.length;i++){const c=lines[i].split('\t').map(x=>x.trim());if(i===0&&/^(اسم )?(ال)?صنف$/.test(c[0]))continue;if(!c[0])continue;
+      const n=[3,4,5].map(k=>num(c[k]));if(n.some(x=>x!==null&&!okN(x)))return err(`السطر ${i+1}: التكلفة وحد الطلب والرصيد يجب أن تكون أرقامًا صفرًا أو أكبر.`);out.push([c,n])}
+    if(!out.length)return err('الصق سطرًا واحدًا على الأقل.');
+    let add=0,upd=0;for(const [c,n] of out){let it=S.items.find(i=>i.name===c[0]);if(it)upd++;else{it={id:uid(),name:c[0],cat:'',unit:'حبة',cost:0,min:0,open:0};S.items.push(it);add++}
+      if(c[1])it.cat=c[1];if(c[2])it.unit=c[2];['cost','min','open'].forEach((k,j)=>{if(n[j]!==null)it[k]=n[j]})}
+    save();D.close();tab='items';render();toast(`أضيف ${add}، وحُدّث ${upd}`);
+  }else if(f.id==='closeForm'){
+    if(!v.date)return err('اختر تاريخ الجرد.');
+    const rows=[],t=totals(),before={open:{},moves:S.moves,counts:S.counts};
+    for(const [k,its] of groups(S.items))for(const it of its){const c=calc(it);rows.push({name:it.name,cat:k,unit:it.unit,cost:it.cost,open:it.open,...c});before.open[it.id]=it.open}
+    for(const it of S.items){const c=calc(it);it.next=c.actual??c.book}
+    for(const it of S.items){it.open=it.next;delete it.next}
+    if(S.history[0])delete S.history[0].before;
+    S.history.unshift({id:uid(),date:v.date,by:v.by.trim(),note:v.note.trim(),cur:S.cur,t,rows,moves:before.moves,before});
+    S.moves=[];S.counts={};save();D.close();tab='history';render();toast('أُقفل الجرد. نزّل نسخة احتياطية من الإعدادات.');
+  }else if(f.id==='setForm'){S.name=v.name.trim()||'جرد اللاونج';S.cur=v.cur.trim()||'ر.س';save();D.close();render();toast('حُفظت الإعدادات')}
+});
+window.addEventListener('storage',e=>{if(e.key===KEY){load();if(!D.open)render()}});
+load();render();
+</script>
+</body>
+</html>
