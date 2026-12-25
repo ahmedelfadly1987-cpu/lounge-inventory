@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>جرد اللاونج</title>
+<title>inventory</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/readex-pro@5/index.css">
 <style>
 :root{
@@ -173,7 +173,7 @@ const KEY='lounge-inventory-v1';
 const TYPES={in:'وارد',out:'منصرف',waste:'هالك'};
 const PAGE0=()=>[{id:'tasks',name:'المهام',n:1}];
 const REP={'':'لا تتكرر',day:'كل يوم',week:'كل أسبوع',month:'كل شهر'};
-const blank=()=>({v:1,name:'جرد اللاونج',cur:'ر.س',blind:false,items:[],moves:[],counts:{},history:[],pages:PAGE0(),tasks:[],main:'جرد اللاونج',inv2:false});
+const blank=()=>({v:1,name:'inventory',cur:'ر.س',blind:false,items:[],moves:[],counts:{},history:[],pages:PAGE0(),tasks:[],main:'جرد اللاونج',inv2:false});
 let sec=decodeURIComponent(location.hash.slice(1))||'inv';
 /* كل فرع له أصنافه وحركته وسجله. الفرع الأول معرّفه inv، والبقية صفحات من نوع inv */
 const invOf=x=>x.inv||'inv';
@@ -227,7 +227,7 @@ const userOf=m=>m.endsWith(MAIL)?m.slice(0,-MAIL.length):m;
 const st=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort((a,b)=>a[0]<b[0]?-1:1)):v);
 function flat(s){const by=a=>Object.fromEntries(a.map(({id,...x})=>[id,x]));
   return {meta:{name:s.name,cur:s.cur,blind:!!s.blind,main:s.main,inv2:!!s.inv2},items:by(s.items),moves:by(s.moves),counts:{...s.counts},pages:by(s.pages),tasks:by(s.tasks),history:Object.fromEntries(s.history.map(h=>[h.id,st(h)]))}}
-function gate(html){$('#hd').hidden=true;$('#main').innerHTML=`<div class="gate"><h1>${esc(S.name)}</h1>${html}</div>`}
+function gate(html){$('#hd').hidden=true;let nm=S.name;if(!C||!C.ready)try{nm=localStorage.getItem('lounge-name')||nm}catch(e){}document.title=nm;$('#main').innerHTML=`<div class="gate"><h1>${esc(nm)}</h1>${html}</div>`}
 const gateMsg=(t,b='')=>gate(`<p>${t}</p>${b}`);
 const reloadBtn='<button class="btn main" data-a="reload">إعادة المحاولة</button>',outBtn='<button class="btn" data-a="logout">تسجيل الخروج</button>';
 function vLogin(){gate(`<form id="loginForm" novalidate><label class="f">اسم المستخدم<input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr"></label>
@@ -344,7 +344,7 @@ const match=it=>!q||(it.name+' '+it.cat).toLowerCase().includes(q.toLowerCase())
 
 /* ---------- الشاشات ---------- */
 function render(){
-  $('#title').textContent=S.name;
+  $('#title').textContent=S.name;if(C)try{localStorage.setItem('lounge-name',S.name)}catch(e){}
   const pg=S.pages.find(p=>p.id===sec);if(!pg)sec='inv';const isTask=pg&&pg.type!=='inv';document.title=`${nameOf(sec)} | ${S.name}`;
   $('#secs').innerHTML=[{id:'inv',name:S.main,type:'inv'},...S.pages.filter(p=>p.type==='inv'),...S.pages.filter(p=>p.type!=='inv')].map(p=>{const n=p.type==='inv'?0:dueCount(p.id);return `<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="page"':''}>${esc(p.name)}${n?`<span class="n" aria-label="مستحقة: ${n}">${n}</span>`:''}</button>`}).join('')+'<button class="add" data-a="page">+ إضافة صفحة</button>';
   $('#sub').hidden=!!isTask;const ed=$('#subEdit');ed.hidden=!pg;ed.dataset.id=sec;
@@ -619,7 +619,7 @@ document.addEventListener('submit',e=>{
   }else if(f.id==='passForm'){
     if(!v.old)return err('اكتب كلمة السر الحالية.');if(v.p1.length<8)return err('كلمة السر الجديدة 8 أحرف على الأقل.');if(v.p1!==v.p2)return err('كلمتا السر الجديدتان غير متطابقتين.');
     const U=C.U,u=C.auth.currentUser;U.reauthenticateWithCredential(u,U.EmailAuthProvider.credential(u.email,v.old)).then(()=>U.updatePassword(u,v.p1)).then(()=>{D.close();toast('تغيّرت كلمة السر')},x=>err(/credential|wrong/.test(x.code)?'كلمة السر الحالية غير صحيحة.':authErr(x)));
-  }else if(f.id==='setForm'){S.name=v.name.trim()||'جرد اللاونج';S.cur=v.cur.trim()||'ر.س';S.main=v.main.trim()||blank().main;save();D.close();render();toast('حُفظت الإعدادات')}
+  }else if(f.id==='setForm'){S.name=v.name.trim()||blank().name;S.cur=v.cur.trim()||'ر.س';S.main=v.main.trim()||blank().main;save();D.close();render();toast('حُفظت الإعدادات')}
 });
 window.addEventListener('storage',e=>{if(!C&&!CFG&&e.key===KEY){load();if(!D.open)render()}});
 D.addEventListener('close',()=>{if(C&&C.stale){C.stale=false;setTimeout(()=>{if(C.ready)refresh()})}});
