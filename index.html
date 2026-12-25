@@ -245,14 +245,19 @@ dialog{box-shadow:0 1.25rem 3rem rgb(8 24 22/.25)}#toast{box-shadow:0 .5rem 1.5r
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
-  :root{--bg:#fff;--surface:#fff;--ink:#000;--soft:#333;--line:#999;--tint:#eee;--short:#900;--over:#640;--ok:#040;--brand:#000}
+  :root{--bg:#fff;--surface:#fff;--ink:#14211f;--soft:#3d4f4c;--line:#b9c9c5;--tint:#e8f0ee;--short:#a92739;--over:#7a560a;--ok:#1d6b4f;--ok-bg:#e0f2e9;--brand:#0f5a50}
+  h1{color:var(--brand)}thead th,.badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body{padding:0;font-size:10pt}
   .tally{position:static}.panel,.sheet,.scroll,details.h{box-shadow:none}
   nav,.secs,.tick,.form,.btn,.link,.bar,#toast,.step button,details.h:not([open]){display:none!important}
   .bar.sub{display:flex!important}
   .scroll{overflow:visible}th,td{padding:.25rem .4rem}
-  .po{--h:#1f4e79;--hl:#d9e8f5;--gd:#c9efce;--gt:#17602b}.po *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .po .ed,.pick,.ph,#sync{display:none!important}.po th,.po td,.po td.st,.po td.st button{padding:.14rem .3rem;font-size:7.5pt;line-height:1.45;height:auto;min-height:0}.po td.st{padding:0}.po td.w{min-width:0;white-space:nowrap}.po thead th{min-width:0}@page{size:A4;margin:9mm}
+  .po{--h:#0f5a50;--hl:#e8f0ee;--gd:#e0f2e9;--gt:#1d6b4f}.po *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .po .ed,.pick,.ph,#sync{display:none!important}.po th,.po td,.po td.st,.po td.st button{padding:.14rem .3rem;font-size:7.5pt;line-height:1.45;height:auto;min-height:0}.po td.st{padding:0}.po td.w{min-width:0;white-space:nowrap}.po thead th{min-width:0}
+  .po.few th,.po.few td,.po.few td.st button{font-size:9pt;padding:.3rem .4rem}.po.few td.st{padding:0}.po.few td.w{white-space:normal}
+  @page{size:A4;margin:9mm}
+  details.h{border:0;border-radius:0}details.h .in,details.h>summary{padding-inline:0}details.h>summary::before{display:none}
+  details.h th,details.h td{font-size:8pt;padding:.2rem .3rem;white-space:normal}details.h td.w{min-width:0}details.h td .num{white-space:nowrap}details.h .scroll{border:0}thead{display:table-header-group}tr{break-inside:avoid}.po .low{font-size:7pt}
   .panel{border:0;padding:0;margin:0}.meta{font-size:9pt}.box{break-inside:avoid;margin-top:.6rem}
   .po thead{display:table-header-group}.po tfoot{display:table-row-group}.po tr{break-inside:avoid}
 }
@@ -708,7 +713,7 @@ function vView(o){
   let n=0;const done=o.lines.filter(l=>l.done).length,av=o.lines.some(l=>l.av!=null),nt=o.lines.some(l=>l.note),q=av?5:4;
   const body=bySup(o).map(([k,ls],gi)=>ls.map(l=>`<tr><td class="p-n">${N(++n)}</td><td class="w p-na">${esc(l.name)}</td><td class="p-q">${N(fq(l.qty))}</td><td class="p-u">${esc(l.unit)}</td>${av?`<td class="p-av">${l.av!=null?`${N(fq(l.av))} ${esc(l.avU||'')}`:''}</td>`:''}<td class="p-pr">${N(fm(l.price))}</td><td class="p-t">${N(fm(lineT(l)))}${odd(l)?`<div class="low">الكمية × السعر = ${N(fm(lineC(l)))}</div>`:''}</td><td class="w p-su">${esc(l.sup)}</td>${nt?`<td class="w p-nt">${esc(l.note||'')}</td>`:''}<td class="st ${l.done?'y':''}"><button data-a="got" data-id="${esc(l.id)}" aria-pressed="${!!l.done}" aria-label="حالة تسليم ${esc(l.name)}: ${l.done?'تم التسليم':'لم يُسلَّم'}">${l.done?'تم التسليم':'لم يُسلَّم'}</button></td></tr>`).join('')
     +`<tr class="sb"><td>${N(letter(gi))}</td><td class="w" colspan="${q}">${esc(supTitle(k))}</td><td>${N(fm(r2(ls.reduce((t,l)=>t+lineT(l),0))))}</td><td></td>${nt?'<td></td>':''}<td></td></tr>`).join('');
-  return `<div class="po"><div class="bar pick" style="margin-top:1.25rem"><button class="btn" data-a="olist">رجوع للطلبات</button><span class="grow"></span>${done<o.lines.length?'<button class="btn" data-a="gotall">تسليم كل الأصناف</button>':''}<button class="btn" data-a="osend" data-id="${esc(o.id)}">${ico('send')}إرسال</button><button class="btn" data-a="print">${ico('print')}طباعة</button><button class="btn" data-a="csvbuy">تنزيل Excel (CSV)</button><button class="btn main" data-a="oedit" data-id="${esc(o.id)}">${ico('edit')}تعديل</button></div>
+  return `<div class="po ${o.lines.length<=12?'few':''}"><div class="bar pick" style="margin-top:1.25rem"><button class="btn" data-a="olist">رجوع للطلبات</button><span class="grow"></span>${done<o.lines.length?'<button class="btn" data-a="gotall">تسليم كل الأصناف</button>':''}<button class="btn" data-a="osend" data-id="${esc(o.id)}">${ico('send')}إرسال</button><button class="btn" data-a="print">${ico('print')}طباعة</button><button class="btn" data-a="csvbuy">تنزيل Excel (CSV)</button><button class="btn main" data-a="oedit" data-id="${esc(o.id)}">${ico('edit')}تعديل</button></div>
   ${B.price?priceBox(B.price):''}<div class="panel"><div class="meta" style="justify-content:space-between;align-items:center"><h2>${titleH(o)} <span class="badge">${N(esc(o.no))}</span></h2><div class="sum"><span>إجمالي الطلب (${esc(S.cur)})</span>${N(fm(ordT(o)))}</div></div>
   <div class="scroll"><table><thead><tr><th>م</th><th>الصنف</th><th>الكمية المطلوبة</th><th>الوحدة</th>${av?'<th>الكمية المتوفرة</th>':''}<th>سعر الوحدة شامل الضريبة</th><th>الإجمالي شامل الضريبة</th><th>المورد</th>${nt?'<th>ملاحظة</th>':''}<th>حالة التسليم للفرع</th></tr></thead><tbody>${body}</tbody>
    <tfoot><tr><td></td><td class="w" colspan="${q}">الإجمالي</td><td>${N(fm(ordT(o)))}</td><td></td>${nt?'<td></td>':''}<td>تم تسليم ${N(done)} من ${N(o.lines.length)}</td></tr></tfoot></table></div>
