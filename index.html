@@ -88,6 +88,9 @@ svg.i{width:1.2rem;height:1.2rem;fill:none;stroke:currentColor;stroke-width:1.9;
 .rc+.rc{border-top:1px solid var(--line);margin-top:1rem;padding-top:1rem}.po .rc thead th{background:var(--tint);color:var(--soft);border-color:var(--line)}.rc .meta{margin-bottom:.4rem}.rc~.sum{margin-top:1rem}
 .rl{display:grid;grid-template-columns:1fr 6.5rem 8rem;gap:.2rem .7rem;align-items:end;padding:.7rem 0;border-top:1px solid var(--line);margin-top:.7rem}.rl b{grid-column:1/-1}.rl [data-rc]{grid-column:1/-1;min-height:1.3em}
 .iss .lines [data-i=bq],.iss .lines [data-i=qty]{max-width:8rem}#main>.po>.box{background:var(--surface);box-shadow:var(--shadow)}.signs{display:none}.iss .lines input[type=checkbox]{min-width:0}
+.brs{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.9rem}.brs>span{color:var(--soft);margin-inline-end:.25rem}
+.brs button{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:.45rem 1.1rem;min-height:2.75rem;font-weight:550}.brs button:not([aria-current]):hover{background:var(--tint)}
+.brs button[aria-current]{border-color:var(--brand);background:var(--tint);color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}.brs .br{font-weight:400;font-size:.9rem;color:var(--soft)}
 .secs{display:flex;gap:.25rem;overflow-x:auto;scrollbar-width:none;margin-top:.9rem;padding:.3rem;background:var(--surface);border:1px solid var(--line);border-radius:calc(var(--r) + .3rem);width:fit-content;max-width:100%}
 .secs button{flex:none;background:none;border:1px solid transparent;border-radius:var(--r);padding:.45rem 1.1rem;min-height:2.75rem;font-weight:550}
 .secs button[aria-current]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
@@ -259,7 +262,7 @@ dialog{box-shadow:0 1.25rem 3rem rgb(8 24 22/.25)}#toast{box-shadow:0 .5rem 1.5r
   h1{color:var(--brand)}thead th,.badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body{padding:0;font-size:10pt}
   .tally{position:static}.panel,.sheet,.scroll,details.h{box-shadow:none}
-  nav,.secs,.tick,.form,.btn,.link,.bar,#toast,.step button,details.h:not([open]){display:none!important}
+  nav,.secs,.brs,.tick,.form,.btn,.link,.bar,#toast,.step button,details.h:not([open]){display:none!important}
   .bar.sub{display:flex!important}
   .scroll{overflow:visible}th,td{padding:.25rem .4rem}
   .po{--h:#0f5a50;--hl:#e8f0ee;--gd:#e0f2e9;--gt:#1d6b4f}.po *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -280,6 +283,7 @@ dialog{box-shadow:0 1.25rem 3rem rgb(8 24 22/.25)}#toast{box-shadow:0 .5rem 1.5r
 <header class="wrap" id="hd">
   <div class="top"><div><h1 id="title"></h1><div id="sync" role="status" hidden></div></div><div class="acts"><button class="btn" id="usersBtn" data-a="users" hidden>المستخدمون</button><button class="btn" data-a="settings">الإعدادات والنسخ</button><button class="btn bad" id="out" data-a="logout" hidden>تسجيل الخروج</button></div></div>
   <div class="secs" id="secs" role="navigation" aria-label="صفحات الموقع"></div>
+  <div class="brs" id="brs" role="group" aria-label="فرع الجرد" hidden></div>
   <nav id="sub" aria-label="أقسام الجرد">
     <button data-tab="count">العدّ الفعلي</button><button data-tab="moves">الحركة</button>
     <button data-tab="items">الأصناف</button><button data-tab="history">السجل</button>
@@ -569,7 +573,13 @@ function push(){
 function syncLabel(){const el=$('#sync'),m=[C.mMeta,C.hMeta,C.oMeta].filter(Boolean),off=m.some(x=>x.fromCache),p=m.some(x=>x.hasPendingWrites);C.pending=p;
   el.className=off?'off':'';el.textContent=off?(p?'بدون اتصال. تعديلاتك محفوظة هنا وستُرفع عند عودة الإنترنت':'بدون اتصال'):p?'جارٍ الحفظ…':'محفوظ على حسابك'}
 /* تحديث الشاشة عند وصول تعديل من جهاز آخر دون مقاطعة الكتابة */
+/* تحديث يصل بين ضغط الزر ورفعه يعيد رسم الزر فتضيع الضغطة، فيُؤجَّل حتى تنتهي */
+let press=false,late=false;
+document.addEventListener('pointerdown',()=>{press=true},true);
+for(const ev of ['pointerup','pointercancel'])document.addEventListener(ev,()=>setTimeout(()=>{press=false;if(late){late=false;if(C&&C.ready)refresh()}},50),true);
+window.addEventListener('blur',()=>{press=false});
 function refresh(){
+  if(press){late=true;return}
   const f=$('#moveForm'),g=$('#taskForm'),an=$('#apNote');if(DR||IR){return}if((an&&an.value.trim())||D.open||(f&&(f.qty.value||f.note.value||f.price.value))||(g&&(g.elements.what.value||g.elements.note.value))){C.stale=true;return}
   const a=document.activeElement,row=a&&a.matches('[data-count]')?a.closest('.row').dataset.id:null,s=a&&a.matches('[data-q]'),z=a&&a.matches('[data-fl=q]'),raw=row?a.value:'',pos=row?a.selectionStart:0;
   render();const n=row?$(`.row[data-id="${esc(row)}"] input`):s?$('[data-q]'):z?$('[data-fl=q]'):null;if(n&&row){n.focus();const v=num(raw);if(Number.isNaN(v)||v===(S.counts[row]??null)){n.value=raw;if(Number.isNaN(v))n.setAttribute('aria-invalid','true');try{n.setSelectionRange(pos,pos)}catch(_){}}else n.select()}else if(n){n.focus();const e=n.value.length;try{n.setSelectionRange(e,e)}catch(_){}}
@@ -607,7 +617,11 @@ let shownSec=null;
 function render(){
   $('#title').textContent=S.name;if(C)try{localStorage.setItem('lounge-name',S.name)}catch(e){}
   const mem=C&&C.mem;if(mem&&!S.pages.some(p=>p.id===sec))sec=S.pages[0].id;const pg=S.pages.find(p=>p.id===sec);if(!pg)sec='inv';$('#usersBtn').hidden=!C||!!mem;$('[data-a=settings]').textContent=mem?'كلمة السر':'الإعدادات والنسخ';const isTask=pg&&pg.type!=='inv',isBuy=pg&&pg.type==='buy';document.title=`${nameOf(sec)} | ${S.name}`;
-  $('#secs').innerHTML=[...(mem?[]:[{id:'inv',name:S.main,type:'inv'}]),...S.pages.filter(p=>p.type==='inv'),...S.pages.filter(p=>p.type!=='inv')].map(p=>{const n=p.type==='inv'?0:p.type==='buy'?waitMe(p.id):dueCount(p.id);return `<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="page"':''}>${esc(p.name)}${p.type==='inv'&&invBranch(p.id)?` <span class="br">${esc(invBranch(p.id))}</span>`:''}${n?`<span class="n" aria-label="${p.type==='buy'?'بانتظارك':'مستحقة'}: ${n}">${n}</span>`:''}</button>`}).join('')+(mem?'':'<button class="add" data-a="page">+ إضافة صفحة</button>');
+  /* الجرد تبويب واحد، والفرع يُختار من داخله؛ يُفتح على آخر فرع استُخدم */
+  const inP=[{id:'inv',name:S.main},...S.pages.filter(p=>p.type==='inv')],onInv=!mem&&(!pg||pg.type==='inv');if(onInv)try{localStorage.setItem('lounge-inv',sec)}catch(e){}
+  let lastInv='inv';try{lastInv=localStorage.getItem('lounge-inv')}catch(e){}if(!inP.some(p=>p.id===lastInv))lastInv='inv';
+  $('#brs').hidden=!onInv;$('#brs').innerHTML=onInv?`<span>الفرع</span>${inP.map(p=>`<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="true"':''}>${esc(p.name)}${invBranch(p.id)?` <span class="br">${esc(invBranch(p.id))}</span>`:''}</button>`).join('')}`:'';
+  $('#secs').innerHTML=[...(mem?[]:[{id:onInv?sec:lastInv,name:'الجرد',type:'inv'}]),...S.pages.filter(p=>p.type!=='inv')].map(p=>{const n=p.type==='inv'?0:p.type==='buy'?waitMe(p.id):dueCount(p.id);return `<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="page"':''}>${esc(p.name)}${n?`<span class="n" aria-label="${p.type==='buy'?'بانتظارك':'مستحقة'}: ${n}">${n}</span>`:''}</button>`}).join('')+(mem?'':'<button class="add" data-a="page">+ إضافة صفحة</button>');
   if(shownSec!==sec){shownSec=sec;const x=$('#secs'),c=$('[aria-current]',x);if(c){const p=x.getBoundingClientRect(),r=c.getBoundingClientRect();x.scrollLeft+=r.left+r.width/2-p.left-p.width/2}}
   document.body.classList.toggle('buy',!!isBuy||!!(pg&&pg.type==='iss'));$('#sub').hidden=!!isTask;const ed=$('#subEdit');ed.hidden=!pg;ed.dataset.id=sec;
   if(isTask){$('#main').innerHTML=isBuy?vBuy(pg):pg.type==='iss'?vIss(pg):vTasks(pg);if(IR&&pg.type==='iss')issFill();return}
@@ -1002,7 +1016,7 @@ const fstat=o=>o.fl?flow(o).s:'',approved=o=>!o.fl||['ok','part','full','cl'].in
 /* ما ينتظر صاحب الحساب الحالي في صفحة المشتريات */
 const waitMe=page=>C?S.orders.filter(o=>{if(o.page!==page||!o.fl)return false;const s=fstat(o);return isAcc()?s==='acc'||s==='back2':s==='mgr'?isMgr():s==='back1'&&canEdit(o)}).length:0;
 const lockEdit=o=>rcOf(o).length>0;
-function onAp(docs,k){if(k===undefined)C.ap=docs;else{C.aps[k]=docs;C.ap=Object.assign({},...Object.values(C.aps))}if(C.ready){refresh();postRc()}}
+function onAp(docs,k){const was=st(C.ap||{});if(k===undefined)C.ap=docs;else{C.aps[k]=docs;C.ap=Object.assign({},...Object.values(C.aps))}if(C.ready){if(st(C.ap)!==was)refresh();postRc()}}
 async function setAp(o,who,ok,note){
   if(!navigator.onLine)return toast('الاعتماد يحتاج إلى الإنترنت.');const f=flow(o),h=sig(o),cur=(C.ap[o.id]||{}),by=who==='mgr'?C.mem.name:'أحمد';
   const x={h,n:who==='acc'?((cur.acc&&cur.acc.n)||0)+1:f.acc.n,ok,by,at:Date.now(),note:String(note||'').trim().slice(0,300)},b=C.F.writeBatch(C.db);
@@ -1158,7 +1172,7 @@ function dClose(){const t=totals(),left=t.n-t.done,first=isFirst();
   <div class="grid2" style="margin-top:.75rem"><label class="f">تاريخ الجرد<input type="date" name="date" value="${today()}"></label><label class="f">القائم بالجرد<input name="by" maxlength="60" value="${esc(hist()[0]?.by||'')}"></label><label class="f all">ملاحظة (اختياري)<input name="note" maxlength="200"></label></div>${actions(first?'إقفال الجرد الأولي':'إقفال الجرد')}</form>`);lateNote()}
 function lateNote(){const d=$('#closeForm').elements.date.value,n=d?invMoves().filter(m=>m.date>d).length:0;$('#late').textContent=n?`${n} من الحركات تاريخها بعد تاريخ الجرد، وستبقى للفترة القادمة ولا تدخل في هذا الإقفال.`:''}
 function dPage(id){const p=S.pages.find(x=>x.id===id);
-  showDlg(`<form id="pageForm" data-id="${esc(id||'')}" novalidate><h2 id="dlgT">${p?'تعديل الصفحة':'إضافة صفحة'}</h2>${p?'':`<label class="f">نوع الصفحة<select name="type"><option value="">مهام</option><option value="inv">جرد فرع جديد</option><option value="buy">مشتريات</option></select></label>`}<label class="f" style="margin-top:.8rem">اسم الصفحة<input name="name" maxlength="30" value="${esc(p?p.name:'')}"></label>${p&&p.type==='buy'?`<h3 class="gh">الفروع</h3><p class="note">اربط كل فرع بصفحة الجرد الخاصة به لتظهر الكمية المتوفرة تلقائيًا عند كتابة الصنف.</p>${[...brOf(p),{name:'',inv:''},{name:'',inv:''}].map((b,i)=>`<div class="grid2" style="margin-top:.5rem"><input name="b${i}" value="${esc(b.name)}" maxlength="40" placeholder="اسم الفرع" aria-label="اسم الفرع ${i+1}"><select name="i${i}" aria-label="جرد الفرع ${i+1}"><option value="">بدون جرد</option>${[{id:'inv',name:S.main},...S.pages.filter(x=>x.type==='inv')].map(x=>`<option value="${esc(x.id)}" ${x.id===b.inv?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>`).join('')}`:''}${actions(p?(p.type==='buy'?'حفظ الصفحة':'حفظ الاسم'):'إضافة الصفحة',p&&p.type!=='iss'?`<button type="button" class="link bad" data-a="delpage" data-id="${esc(id)}">حذف الصفحة</button>`:'')}</form>`)}
+  showDlg(`<form id="pageForm" data-id="${esc(id||'')}" novalidate><h2 id="dlgT">${p?'تعديل الصفحة':'إضافة صفحة'}</h2>${p?'':`<label class="f">نوع الصفحة<select name="type"><option value="">مهام</option><option value="inv">فرع جديد في الجرد</option><option value="buy">مشتريات</option></select></label>`}<label class="f" style="margin-top:.8rem">اسم الصفحة<input name="name" maxlength="30" value="${esc(p?p.name:'')}"></label>${p&&p.type==='buy'?`<h3 class="gh">الفروع</h3><p class="note">اربط كل فرع بصفحة الجرد الخاصة به لتظهر الكمية المتوفرة تلقائيًا عند كتابة الصنف.</p>${[...brOf(p),{name:'',inv:''},{name:'',inv:''}].map((b,i)=>`<div class="grid2" style="margin-top:.5rem"><input name="b${i}" value="${esc(b.name)}" maxlength="40" placeholder="اسم الفرع" aria-label="اسم الفرع ${i+1}"><select name="i${i}" aria-label="جرد الفرع ${i+1}"><option value="">بدون جرد</option>${[{id:'inv',name:S.main},...S.pages.filter(x=>x.type==='inv')].map(x=>`<option value="${esc(x.id)}" ${x.id===b.inv?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>`).join('')}`:''}${actions(p?(p.type==='buy'?'حفظ الصفحة':'حفظ الاسم'):'إضافة الصفحة',p&&p.type!=='iss'?`<button type="button" class="link bad" data-a="delpage" data-id="${esc(id)}">حذف الصفحة</button>`:'')}</form>`)}
 function dTask(id){const t=S.tasks.find(x=>x.id===id);
   showDlg(`<form id="taskEdit" data-id="${esc(id)}" novalidate><h2 id="dlgT">تعديل المهمة</h2><div class="grid2"><label class="f all">المهمة<input name="what" maxlength="150" value="${esc(t.what)}"></label><label class="f">الموعد<input type="date" name="due" value="${esc(t.due)}"></label><label class="f">التكرار<select name="rep">${repOpts(t.rep)}</select></label>
    <label class="f all">الصفحة<select name="page">${S.pages.filter(p=>!p.type).map(p=>`<option value="${esc(p.id)}" ${p.id===t.page?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label class="f all">ملاحظة<input name="note" maxlength="300" value="${esc(t.note)}"></label></div>${actions('حفظ التعديل',`<button type="button" class="link bad" data-a="deltask" data-id="${esc(id)}">حذف المهمة</button>`)}</form>`)}
