@@ -185,6 +185,8 @@ hr{border:0;border-top:1px solid var(--line);margin-block:1.25rem}
 .btn:not(.main):not(:disabled):hover{background:var(--tint)}
 .btn:not(:disabled):active,.step button:active{transform:translateY(1px)}
 .ic{width:2.75rem;height:2.75rem}
+/* Chrome يعكس حروف «يوم/شهر/سنة» داخل حقل التاريخ */
+input::-webkit-datetime-edit-day-field,input::-webkit-datetime-edit-month-field,input::-webkit-datetime-edit-year-field{unicode-bidi:normal!important;direction:rtl!important}
 .filt label.f:has([type=date]){flex-basis:11.5rem}
 input::placeholder,textarea::placeholder{color:var(--soft);opacity:1}
 tbody tr:hover td{background:color-mix(in srgb,var(--tint) 45%,transparent)}
