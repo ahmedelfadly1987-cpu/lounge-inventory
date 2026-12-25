@@ -156,6 +156,7 @@ hr{border:0;border-top:1px solid var(--line);margin-block:1.25rem}
   <nav id="sub" aria-label="أقسام الجرد">
     <button data-tab="count">العدّ الفعلي</button><button data-tab="moves">الحركة</button>
     <button data-tab="items">الأصناف</button><button data-tab="history">السجل</button>
+    <button id="subEdit" data-a="page" style="margin-inline-start:auto">تعديل الصفحة</button>
   </nav>
 </header>
 <main class="wrap" id="main"></main>
@@ -168,18 +169,22 @@ hr{border:0;border-top:1px solid var(--line);margin-block:1.25rem}
 'use strict';
 const KEY='lounge-inventory-v1';
 const TYPES={in:'وارد',out:'منصرف',waste:'هالك'};
-const STARTER=[
- ['معسل','معسل تفاحتين','علبة'],['معسل','معسل عنب نعناع','علبة'],['معسل','معسل علك','علبة'],
- ['مستلزمات الشيشة','فحم','كرتون'],['مستلزمات الشيشة','قصدير','رول'],['مستلزمات الشيشة','ليّات','حبة'],['مستلزمات الشيشة','مباسم','حبة'],['مستلزمات الشيشة','رؤوس شيشة','حبة'],
- ['مشروبات باردة','مياه','كرتون'],['مشروبات باردة','مشروبات غازية','كرتون'],['مشروبات باردة','عصائر','كرتون'],['مشروبات باردة','مشروبات طاقة','كرتون'],
- ['مشروبات ساخنة','بن','كجم'],['مشروبات ساخنة','شاي','علبة'],['مشروبات ساخنة','حليب','لتر'],['مشروبات ساخنة','سكر','كجم'],
- ['مأكولات وتسالي','مكسرات','كجم'],['مأكولات وتسالي','شيبس','كرتون'],
- ['مستهلكات','أكواب ورقية','كرتون'],['مستهلكات','مناديل','كرتون'],['مستهلكات','أكياس نفايات','رول']
-];
 const PAGE0=()=>[{id:'tasks',name:'المهام',n:1}];
 const REP={'':'لا تتكرر',day:'كل يوم',week:'كل أسبوع',month:'كل شهر'};
-const blank=()=>({v:1,name:'جرد اللاونج',cur:'ر.س',blind:false,items:[],moves:[],counts:{},history:[],pages:PAGE0(),tasks:[]});
+const blank=()=>({v:1,name:'جرد اللاونج',cur:'ر.س',blind:false,items:[],moves:[],counts:{},history:[],pages:PAGE0(),tasks:[],main:'جرد اللاونج',inv2:false});
 let sec=decodeURIComponent(location.hash.slice(1))||'inv';
+/* كل فرع له أصنافه وحركته وسجله. الفرع الأول معرّفه inv، والبقية صفحات من نوع inv */
+const invOf=x=>x.inv||'inv';
+const its=()=>S.items.filter(i=>invOf(i)===sec);
+const hist=()=>S.history.filter(h=>invOf(h)===sec);
+const invTag=()=>sec==='inv'?{}:{inv:sec};
+const nameOf=id=>id==='inv'?S.main:(S.pages.find(p=>p.id===id)||{}).name||'';
+const invName=()=>nameOf(sec);
+const invMoves=()=>{const ids=new Set(its().map(i=>i.id));return S.moves.filter(m=>ids.has(m.item))};
+const invCounts=()=>Object.fromEntries(its().filter(i=>i.id in S.counts).map(i=>[i.id,S.counts[i.id]]));
+const fileName=x=>x.replace(/[\\/:*?"<>|]/g,'-');
+/* إضافة صفحة جرد المطعم مرة واحدة */
+function addSecond(){if(S.inv2)return;S.inv2=true;if(!S.pages.some(p=>p.type==='inv'))S.pages.push({id:'rest',name:'جرد المطعم',n:0,type:'inv'});save()}
 let S=blank(),tab='count',q='',canSave=true;
 
 /* ---------- أدوات ---------- */
@@ -219,7 +224,7 @@ const userOf=m=>m.endsWith(MAIL)?m.slice(0,-MAIL.length):m;
 /* JSON بترتيب ثابت للمقارنة */
 const st=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort((a,b)=>a[0]<b[0]?-1:1)):v);
 function flat(s){const by=a=>Object.fromEntries(a.map(({id,...x})=>[id,x]));
-  return {meta:{name:s.name,cur:s.cur,blind:!!s.blind},items:by(s.items),moves:by(s.moves),counts:{...s.counts},pages:by(s.pages),tasks:by(s.tasks),history:Object.fromEntries(s.history.map(h=>[h.id,st(h)]))}}
+  return {meta:{name:s.name,cur:s.cur,blind:!!s.blind,main:s.main,inv2:!!s.inv2},items:by(s.items),moves:by(s.moves),counts:{...s.counts},pages:by(s.pages),tasks:by(s.tasks),history:Object.fromEntries(s.history.map(h=>[h.id,st(h)]))}}
 function gate(html){$('#hd').hidden=true;$('#main').innerHTML=`<div class="gate"><h1>${esc(S.name)}</h1>${html}</div>`}
 const gateMsg=(t,b='')=>gate(`<p>${t}</p>${b}`);
 const reloadBtn='<button class="btn main" data-a="reload">إعادة المحاولة</button>',outBtn='<button class="btn" data-a="logout">تسجيل الخروج</button>';
@@ -261,7 +266,7 @@ function onMain(snap){
 function applyMain(d){
   const list=o=>Object.entries(o||{}).map(([id,x])=>({id,...x}));
   const items=list(d.items).sort((a,b)=>(a.n||0)-(b.n||0)),ids=new Set(items.map(i=>i.id));
-  const next={...S,name:d.name||blank().name,cur:d.cur||blank().cur,blind:!!d.blind,items,moves:list(d.moves).sort((a,b)=>a.at-b.at),counts:{...d.counts},pages:d.pages?list(d.pages).sort((a,b)=>(a.n||0)-(b.n||0)):PAGE0(),tasks:list(d.tasks).sort((a,b)=>a.at-b.at)};
+  const next={...S,name:d.name||blank().name,cur:d.cur||blank().cur,blind:!!d.blind,main:d.main||blank().main,inv2:!!d.inv2,items,moves:list(d.moves).sort((a,b)=>a.at-b.at),counts:{...d.counts},pages:d.pages?list(d.pages).sort((a,b)=>(a.n||0)-(b.n||0)):PAGE0(),tasks:list(d.tasks).sort((a,b)=>a.at-b.at)};
   const f=flat(next);if(!d.pages)f.pages={};C.base={...f,history:C.base.history};
   next.moves=next.moves.filter(m=>ids.has(m.item));
   const diff=st({...flat(S),history:0})!==st({...flat(next),history:0});S=next;C.none=false;C.gotMain=true;
@@ -281,7 +286,7 @@ function start(){
     return first(blank())}
   show();
 }
-function show(){C.ready=true;C.asking=null;$('#hd').hidden=false;$('#sync').hidden=false;syncLabel();render()}
+function show(){C.ready=true;C.asking=null;$('#hd').hidden=false;$('#sync').hidden=false;syncLabel();addSecond();render()}
 function first(data,old){S={...blank(),...data};C.ready=true;C.base.meta={};const p=push();show();if(old&&p)p.then(ok=>{if(ok){try{localStorage.removeItem(KEY)}catch(e){}toast('رُفعت بياناتك إلى حسابك')}})}
 function push(){
   if(!C.ready)return;
@@ -323,13 +328,13 @@ function calc(it){
   return {in:r3(m.in),out:r3(m.out),waste:r3(m.waste),book,actual,diff,val:diff===null?null:diff*it.cost};
 }
 function totals(){
-  let t={n:S.items.length,done:0,short:0,over:0,stock:0,waste:0};
-  for(const it of S.items){const c=calc(it);t.stock+=(c.actual??c.book)*it.cost;t.waste+=c.waste*it.cost;
+  const list=its();let t={n:list.length,done:0,short:0,over:0,stock:0,waste:0};
+  for(const it of list){const c=calc(it);t.stock+=(c.actual??c.book)*it.cost;t.waste+=c.waste*it.cost;
     if(c.actual!==null){t.done++;if(c.val<0)t.short+=c.val;else t.over+=c.val}}
   t.net=t.short+t.over;return t;
 }
 /* الجرد الأولي: أول جرد قبل أي إقفال، عدّ فقط دون دفتري أو فروقات */
-const isFirst=()=>!S.history.length;
+const isFirst=()=>!hist().length;
 const noBook=()=>S.blind||isFirst();
 function groups(list){const g=new Map();for(const it of list){const k=it.cat||'بدون قسم';if(!g.has(k))g.set(k,[]);g.get(k).push(it)}return g}
 const match=it=>!q||(it.name+' '+it.cat).toLowerCase().includes(q.toLowerCase());
@@ -337,19 +342,20 @@ const match=it=>!q||(it.name+' '+it.cat).toLowerCase().includes(q.toLowerCase())
 /* ---------- الشاشات ---------- */
 function render(){
   $('#title').textContent=S.name;
-  const pg=S.pages.find(p=>p.id===sec);if(!pg)sec='inv';document.title=pg?`${pg.name} | ${S.name}`:S.name;
-  $('#secs').innerHTML=[{id:'inv',name:'الجرد'},...S.pages].map(p=>{const n=p.id==='inv'?0:dueCount(p.id);return `<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="page"':''}>${esc(p.name)}${n?`<span class="n" aria-label="مستحقة: ${n}">${n}</span>`:''}</button>`}).join('')+'<button class="add" data-a="page">+ إضافة صفحة</button>';
-  $('#sub').hidden=!!pg;if(pg){$('#main').innerHTML=vTasks(pg);return}
+  const pg=S.pages.find(p=>p.id===sec);if(!pg)sec='inv';const isTask=pg&&pg.type!=='inv';document.title=`${nameOf(sec)} | ${S.name}`;
+  $('#secs').innerHTML=[{id:'inv',name:S.main,type:'inv'},...S.pages.filter(p=>p.type==='inv'),...S.pages.filter(p=>p.type!=='inv')].map(p=>{const n=p.type==='inv'?0:dueCount(p.id);return `<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="page"':''}>${esc(p.name)}${n?`<span class="n" aria-label="مستحقة: ${n}">${n}</span>`:''}</button>`}).join('')+'<button class="add" data-a="page">+ إضافة صفحة</button>';
+  $('#sub').hidden=!!isTask;const ed=$('#subEdit');ed.hidden=!pg;ed.dataset.id=sec;
+  if(isTask){$('#main').innerHTML=vTasks(pg);return}
   document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('#main').innerHTML={count:vCount,moves:vMoves,items:vItems,history:vHistory}[tab]();
 }
-const emptyItems=()=>`<div class="empty"><h2>أضف أصناف اللاونج أولًا</h2><p>ابدأ بقائمة جاهزة من ${STARTER.length} صنفًا شائعًا وعدّلها، أو الصق أصنافك من Excel، أو أضفها صنفًا صنفًا.</p>
-  <div class="bar"><button class="btn main" data-a="starter">ابدأ بالقائمة الجاهزة</button><button class="btn" data-a="paste">لصق من Excel</button><button class="btn" data-a="item">إضافة صنف</button></div></div>`;
+const emptyItems=()=>`<div class="empty"><h2>أضف أصناف ${esc(invName())}</h2><p>انسخ أعمدة الأصناف من ملف Excel والصقها هنا مرة واحدة، أو أضفها صنفًا صنفًا.</p>
+  <div class="bar"><button class="btn main" data-a="paste">لصق من Excel</button><button class="btn" data-a="item">إضافة صنف</button></div></div>`;
 
 function tallyHTML(){
   const t=totals();
-  const ticks=S.items.map(it=>{const c=calc(it);const k=c.actual===null?'':noBook()?'ok':kind(c.diff);return `<i class="${k}" title="${esc(it.name)}"></i>`}).join('');
-  return `<div class="say"><b>${isFirst()?'الجرد الأولي: ':''}تم عدّ ${N(t.done)} من ${N(t.n)}</b>${S.history[0]?`<span class="sub">آخر إقفال: ${N(esc(S.history[0].date))}</span>`:''}</div>
+  const last=hist()[0],ticks=its().map(it=>{const c=calc(it);const k=c.actual===null?'':noBook()?'ok':kind(c.diff);return `<i class="${k}" title="${esc(it.name)}"></i>`}).join('');
+  return `<div class="say"><b>${isFirst()?'الجرد الأولي: ':''}تم عدّ ${N(t.done)} من ${N(t.n)}</b>${last?`<span class="sub">آخر إقفال: ${N(esc(last.date))}</span>`:''}</div>
   <div class="ticks" aria-hidden="true">${ticks}</div>
   <div class="key"><span style="--c:var(--line)">لم يُعد</span>${noBook()?'<span style="--c:var(--brand)">تم العد</span>':'<span style="--c:var(--brand)">مطابق</span><span style="--c:var(--short)">عجز</span><span style="--c:var(--over)">زيادة</span>'}</div>`;
 }
@@ -367,8 +373,8 @@ function cells(it){
   return {d,v:c.diff?`<span class="${kind(c.diff)}">${N(sg(c.val,fm))}</span>`:''};
 }
 function vCount(){
-  if(!S.items.length)return emptyItems();
-  const list=S.items.filter(match),nb=noBook(),first=isFirst();let h='';
+  if(!its().length)return emptyItems();
+  const list=its().filter(match),nb=noBook(),first=isFirst();let h='';
   for(const [k,its] of groups(list)){
     h+=`<h2 class="cat">${esc(k)}</h2>`;
     for(const it of its){const c=calc(it),x=cells(it);
@@ -384,12 +390,12 @@ function vCount(){
   ${h||'<p class="row">لا يوجد صنف بهذا الاسم.</p>'}</div>
   <section class="close" id="close">${closeHTML()}</section>`;
 }
-function opts(sel){let h='<option value="">اختر الصنف</option>';for(const [k,its] of groups(S.items))h+=`<optgroup label="${esc(k)}">${its.map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${esc(i.name)} (${esc(i.unit)})</option>`).join('')}</optgroup>`;return h}
+function opts(sel){let h='<option value="">اختر الصنف</option>';for(const [k,l] of groups(its()))h+=`<optgroup label="${esc(k)}">${l.map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${esc(i.name)} (${esc(i.unit)})</option>`).join('')}</optgroup>`;return h}
 let last={type:'in',date:''};
 function vMoves(){
-  if(!S.items.length)return emptyItems();
+  if(!its().length)return emptyItems();
   const by=new Map(S.items.map(i=>[i.id,i]));
-  const rows=[...S.moves].sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at).map(m=>{const i=by.get(m.item);
+  const rows=invMoves().sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at).map(m=>{const i=by.get(m.item);
     return `<tr><td>${N(m.date)}</td><td>${TYPES[m.type]}</td><td class="w">${esc(i.name)}</td><td>${N(fq(m.qty))} ${esc(i.unit)}</td><td>${N(fm(m.qty*i.cost))}</td><td class="w">${esc(m.note)}</td><td><button class="link bad" data-a="delmove" data-id="${m.id}">حذف</button></td></tr>`}).join('');
   return `<form class="form" id="moveForm" novalidate><h2>تسجيل حركة</h2>
     <label class="f">النوع<select name="type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${k===last.type?'selected':''}>${v}</option>`).join('')}</select></label>
@@ -403,15 +409,15 @@ function vMoves(){
   ${rows?`<div class="bar"><button class="btn" data-a="csvmoves">تنزيل Excel (CSV)</button></div><div class="scroll"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>الصنف</th><th>الكمية</th><th>القيمة (${esc(S.cur)})</th><th>ملاحظة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="note">لا توجد حركات منذ آخر إقفال. سجّل المشتريات كوارد، والمبيعات والاستهلاك كمنصرف، والتالف كهالك.</p>'}`;
 }
 function vItems(){
-  if(!S.items.length)return emptyItems();
-  const rows=S.items.filter(match).map(it=>{const c=calc(it);
+  if(!its().length)return emptyItems();
+  const rows=its().filter(match).map(it=>{const c=calc(it);
     return `<tr><td class="w">${esc(it.name)}</td><td>${esc(it.cat)}</td><td>${esc(it.unit)}</td><td>${N(fm(it.cost))}</td><td>${N(fq(it.min))}</td><td>${N(fq(it.open))}</td><td>${N(fq(c.book))}${it.min&&c.book<=it.min?' <span class="low">اطلب</span>':''}</td><td><button class="link" data-a="item" data-id="${it.id}">تعديل</button></td></tr>`}).join('');
   return `<div class="bar"><input class="grow" type="search" data-q placeholder="ابحث عن صنف أو قسم" aria-label="بحث" value="${esc(q)}"><button class="btn main" data-a="item">إضافة صنف</button><button class="btn" data-a="paste">لصق من Excel</button></div>
   <div class="scroll"><table><thead><tr><th>الصنف</th><th>القسم</th><th>الوحدة</th><th>التكلفة (${esc(S.cur)})</th><th>حد الطلب</th><th>رصيد أول الفترة</th><th>الرصيد الدفتري</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8">لا يوجد صنف بهذا الاسم.</td></tr>'}</tbody></table></div>`;
 }
 function vHistory(){
-  if(!S.history.length)return `<div class="empty"><h2>لا يوجد جرد مقفل بعد</h2><p>بعد إقفال أول جرد يظهر هنا تقريره كاملًا مع العجز والزيادة، ويمكنك تنزيله أو طباعته.</p><div class="bar"><button class="btn main" data-tab="count">ابدأ العد</button></div></div>`;
-  return `<div style="height:.5rem"></div>`+S.history.map((h,i)=>`<details class="h" ${i===0?'open':''}><summary><b>${N(esc(h.date))}</b><span>${esc(h.by||'')}</span>${h.first?'<span>الجرد الأولي</span>':`<span>صافي الفرق: <span class="${kind(h.t.net)}">${N(sg(h.t.net,fm))} ${esc(h.cur)}</span></span>`}<span>المخزون: ${N(fm(h.t.stock))} ${esc(h.cur)}</span></summary>
+  const hs=hist();if(!hs.length)return `<div class="empty"><h2>لا يوجد جرد مقفل بعد</h2><p>بعد إقفال أول جرد يظهر هنا تقريره كاملًا مع العجز والزيادة، ويمكنك تنزيله أو طباعته.</p><div class="bar"><button class="btn main" data-tab="count">ابدأ العد</button></div></div>`;
+  return `<h2 style="margin-top:1.25rem">سجل ${esc(invName())}</h2>`+hs.map((h,i)=>`<details class="h" ${i===0?'open':''}><summary><b>${N(esc(h.date))}</b><span>${esc(h.by||'')}</span>${h.first?'<span>الجرد الأولي</span>':`<span>صافي الفرق: <span class="${kind(h.t.net)}">${N(sg(h.t.net,fm))} ${esc(h.cur)}</span></span>`}<span>المخزون: ${N(fm(h.t.stock))} ${esc(h.cur)}</span></summary>
    <div class="in">${h.note?`<p class="note">${esc(h.note)}</p>`:''}
    <div class="bar"><button class="btn" data-a="csvhist" data-id="${h.id}">تنزيل Excel (CSV)</button><button class="btn" data-a="print">طباعة</button>${i===0&&h.before?`<button class="link bad" data-a="undo">التراجع عن هذا الإقفال</button>`:''}</div>
    ${h.first?`<div class="scroll"><table><thead><tr>${HF.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${h.rows.map(r=>`<tr><td class="w">${esc(r.name)}</td><td>${esc(r.unit)}</td><td>${N(fm(r.cost))}</td><td>${N(fq(r.bal))}${r.actual===null?' <span class="low">لم يُعد</span>':''}</td><td>${N(fm(r.bal*r.cost))}</td></tr>`).join('')}</tbody></table></div></div></details>`:`<div class="scroll"><table><thead><tr>${HC.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${h.rows.map(r=>`<tr><td class="w">${esc(r.name)}</td><td>${esc(r.unit)}</td><td>${N(fm(r.cost))}</td><td>${N(fq(r.open))}</td><td>${N(fq(r.in))}</td><td>${N(fq(r.out))}</td><td>${N(fq(r.waste))}</td><td>${N(fq(r.book))}</td><td>${r.actual===null?'لم يُعد':N(fq(r.actual))}</td><td class="${r.diff?kind(r.diff):''}">${r.diff===null?'':N(sg(r.diff,fq))}</td><td class="${r.diff?kind(r.diff):''}">${r.val===null?'':N(sg(r.val,fm))}</td></tr>`).join('')}</tbody></table></div>
@@ -469,7 +475,7 @@ let onYes=null;
 function ask(title,text,yes,fn){onYes=fn;open(`<h2 id="dlgT">${title}</h2><p>${text}</p><div class="bar" style="margin-bottom:0"><button class="btn main" data-a="yes">${yes}</button><button class="btn" data-a="x">إلغاء</button></div>`)}
 function dItem(id){
   const it=S.items.find(i=>i.id===id)||{name:'',cat:'',unit:'حبة',cost:'',min:'',open:''};
-  const cats=[...new Set([...S.items.map(i=>i.cat),...STARTER.map(s=>s[0])])].filter(Boolean);
+  const cats=[...new Set(its().map(i=>i.cat))].filter(Boolean);
   open(`<form id="itemForm" data-id="${id||''}" novalidate><h2 id="dlgT">${id?'تعديل صنف':'إضافة صنف'}</h2><div class="grid2">
    <label class="f all">اسم الصنف<input name="name" value="${esc(it.name)}" maxlength="80"></label>
    <label class="f">القسم<input name="cat" list="cats" value="${esc(it.cat)}" maxlength="40"></label><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
@@ -479,17 +485,17 @@ function dItem(id){
    <label class="f all">رصيد أول الفترة<input name="open" inputmode="decimal" value="${it.open}"></label></div>
    ${actions(id?'حفظ التعديل':'إضافة الصنف',id?`<button type="button" class="link bad" data-a="delitem" data-id="${id}">حذف الصنف</button>`:'')}</form>`);
 }
-function dPaste(){open(`<form id="pasteForm"><h2 id="dlgT">لصق الأصناف من Excel</h2><p class="note">انسخ الأعمدة بهذا الترتيب: الصنف، القسم، الوحدة، التكلفة، حد الطلب، الرصيد. الصنف فقط مطلوب، والصنف الموجود بنفس الاسم تُحدَّث بياناته.</p>
-  <label class="f" style="margin-top:.75rem">الأصناف<textarea name="t" rows="8" placeholder="معسل تفاحتين&#9;معسل&#9;علبة&#9;…"></textarea></label>${actions('إضافة الأصناف')}</form>`)}
+function dPaste(){open(`<form id="pasteForm"><h2 id="dlgT">لصق أصناف ${esc(invName())} من Excel</h2><p class="note">انسخ الأعمدة بهذا الترتيب: الصنف، القسم، الوحدة، التكلفة، حد الطلب، الرصيد. الصنف فقط مطلوب، والصنف الموجود بنفس الاسم تُحدَّث بياناته.</p>
+  <label class="f" style="margin-top:.75rem">الأصناف<textarea name="t" rows="8" placeholder="الصنف&#9;القسم&#9;الوحدة&#9;التكلفة&#9;حد الطلب&#9;الرصيد"></textarea></label>${actions('إضافة الأصناف')}</form>`)}
 function dClose(){const t=totals(),left=t.n-t.done,first=isFirst();
   open(`<form id="closeForm"><h2 id="dlgT">${first?'إقفال الجرد الأولي':'إقفال الجرد'}</h2><p>${left?(first?`لم يُعد ${N(left)} من الأصناف، وسيبدأ كل منها برصيده المكتوب في صفحة الأصناف، أو بصفر إذا لم تكتب له رصيدًا. `:`لم يُعد ${N(left)} من الأصناف، وسيُرحَّل رصيدها الدفتري كما هو. `):''}${first?'العدد الفعلي يصبح الرصيد الدفتري للجرد القادم، ولا تُحسب فروقات في هذا الجرد.':'العدد الفعلي يصبح رصيد أول الفترة الجديدة، وتنتقل الحركات إلى السجل.'}</p>
-  <div class="grid2" style="margin-top:.75rem"><label class="f">تاريخ الجرد<input type="date" name="date" value="${today()}"></label><label class="f">القائم بالجرد<input name="by" maxlength="60" value="${esc(S.history[0]?.by||'')}"></label><label class="f all">ملاحظة (اختياري)<input name="note" maxlength="200"></label></div>${actions(first?'إقفال الجرد الأولي':'إقفال الجرد')}</form>`)}
+  <div class="grid2" style="margin-top:.75rem"><label class="f">تاريخ الجرد<input type="date" name="date" value="${today()}"></label><label class="f">القائم بالجرد<input name="by" maxlength="60" value="${esc(hist()[0]?.by||'')}"></label><label class="f all">ملاحظة (اختياري)<input name="note" maxlength="200"></label></div>${actions(first?'إقفال الجرد الأولي':'إقفال الجرد')}</form>`)}
 function dPage(id){const p=S.pages.find(x=>x.id===id);
-  open(`<form id="pageForm" data-id="${esc(id||'')}" novalidate><h2 id="dlgT">${p?'تعديل الصفحة':'إضافة صفحة'}</h2><label class="f">اسم الصفحة<input name="name" maxlength="30" value="${esc(p?p.name:'')}" placeholder="المشتريات، الصيانة، الموظفون"></label>${actions(p?'حفظ الاسم':'إضافة الصفحة',p?`<button type="button" class="link bad" data-a="delpage" data-id="${esc(id)}">حذف الصفحة</button>`:'')}</form>`)}
+  open(`<form id="pageForm" data-id="${esc(id||'')}" novalidate><h2 id="dlgT">${p?'تعديل الصفحة':'إضافة صفحة'}</h2>${p?'':`<label class="f">نوع الصفحة<select name="type"><option value="">مهام</option><option value="inv">جرد فرع جديد</option></select></label>`}<label class="f" style="margin-top:.8rem">اسم الصفحة<input name="name" maxlength="30" value="${esc(p?p.name:'')}"></label>${actions(p?'حفظ الاسم':'إضافة الصفحة',p?`<button type="button" class="link bad" data-a="delpage" data-id="${esc(id)}">حذف الصفحة</button>`:'')}</form>`)}
 function dTask(id){const t=S.tasks.find(x=>x.id===id);
   open(`<form id="taskEdit" data-id="${id}" novalidate><h2 id="dlgT">تعديل المهمة</h2><div class="grid2"><label class="f all">المهمة<input name="what" maxlength="150" value="${esc(t.what)}"></label><label class="f">الموعد<input type="date" name="due" value="${esc(t.due)}"></label><label class="f">التكرار<select name="rep">${repOpts(t.rep)}</select></label>
-   <label class="f all">الصفحة<select name="page">${S.pages.map(p=>`<option value="${esc(p.id)}" ${p.id===t.page?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label class="f all">ملاحظة<input name="note" maxlength="300" value="${esc(t.note)}"></label></div>${actions('حفظ التعديل',`<button type="button" class="link bad" data-a="deltask" data-id="${id}">حذف المهمة</button>`)}</form>`)}
-function dSettings(){open(`<form id="setForm"><h2 id="dlgT">الإعدادات والنسخ</h2><div class="grid2"><label class="f">اسم الموقع<input name="name" value="${esc(S.name)}" maxlength="50"></label><label class="f">العملة<input name="cur" value="${esc(S.cur)}" maxlength="8"></label></div>${actions('حفظ الإعدادات')}</form>
+   <label class="f all">الصفحة<select name="page">${S.pages.filter(p=>p.type!=='inv').map(p=>`<option value="${esc(p.id)}" ${p.id===t.page?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label class="f all">ملاحظة<input name="note" maxlength="300" value="${esc(t.note)}"></label></div>${actions('حفظ التعديل',`<button type="button" class="link bad" data-a="deltask" data-id="${id}">حذف المهمة</button>`)}</form>`)}
+function dSettings(){open(`<form id="setForm"><h2 id="dlgT">الإعدادات والنسخ</h2><div class="grid2"><label class="f">اسم الموقع<input name="name" value="${esc(S.name)}" maxlength="50"></label><label class="f">اسم الجرد الأول<input name="main" value="${esc(S.main)}" maxlength="30"></label><label class="f">العملة<input name="cur" value="${esc(S.cur)}" maxlength="8"></label></div>${actions('حفظ الإعدادات')}</form>
   ${C?`<hr><h2>الحساب</h2><p class="note">أنت مسجّل باسم ${N(esc(userOf(C.user.email)))}</p>
   <form id="passForm" novalidate><input type="text" autocomplete="username" value="${esc(userOf(C.user.email))}" hidden><div class="grid2"><label class="f all">كلمة السر الحالية<input type="password" name="old" autocomplete="current-password" dir="ltr"></label><label class="f">كلمة السر الجديدة<input type="password" name="p1" autocomplete="new-password" dir="ltr"></label><label class="f">تأكيد الجديدة<input type="password" name="p2" autocomplete="new-password" dir="ltr"></label></div>
   <div class="err" role="alert"></div><div class="bar" style="margin-bottom:0"><button class="btn">تغيير كلمة السر</button><button type="button" class="btn bad" data-a="logout">تسجيل الخروج</button></div></form>`:''}
@@ -512,7 +518,9 @@ document.addEventListener('click',e=>{
   else if(a==='page')dPage(id);
   else if(a==='task')dTask(id);
   else if(a==='deltask'){const t=S.tasks.find(x=>x.id===id);S.tasks=S.tasks.filter(x=>x.id!==id);D.close();save();render();toast('حُذفت المهمة',()=>{S.tasks.push(t);save();render()})}
-  else if(a==='delpage'){const p=S.pages.find(x=>x.id===id),n=S.tasks.filter(t=>t.page===id).length;D.close();ask('حذف الصفحة',`ستُحذف صفحة ${esc(p.name)}${n?` ومعها ${N(n)} من المهام`:''}. بيانات الجرد لا تتأثر.`,'حذف الصفحة',()=>{S.pages=S.pages.filter(x=>x.id!==id);S.tasks=S.tasks.filter(t=>t.page!==id);save();goSec('inv');toast('حُذفت الصفحة')})}
+  else if(a==='delpage'){const p=S.pages.find(x=>x.id===id),n=S.tasks.filter(t=>t.page===id).length;D.close();
+    if(p.type==='inv'){const li=S.items.filter(i=>invOf(i)===id),lh=S.history.filter(h=>invOf(h)===id);ask('حذف جرد الفرع',`ستُحذف صفحة ${esc(p.name)} ومعها ${N(li.length)} من الأصناف و${N(lh.length)} من تقارير الجرد. لا يمكن استرجاعها إلا من نسخة احتياطية. بقية الفروع لا تتأثر.`,'حذف جرد الفرع',()=>{const g=new Set(li.map(i=>i.id));S.pages=S.pages.filter(x=>x.id!==id);S.items=S.items.filter(i=>!g.has(i.id));S.moves=S.moves.filter(m=>!g.has(m.item));g.forEach(k=>delete S.counts[k]);S.history=S.history.filter(h=>invOf(h)!==id);save();goSec('inv');toast('حُذف جرد الفرع')});return}
+    ask('حذف الصفحة',`ستُحذف صفحة ${esc(p.name)}${n?` ومعها ${N(n)} من المهام`:''}. بيانات الجرد لا تتأثر.`,'حذف الصفحة',()=>{S.pages=S.pages.filter(x=>x.id!==id);S.tasks=S.tasks.filter(t=>t.page!==id);save();goSec('inv');toast('حُذفت الصفحة')})}
   else if(a==='clearfin')ask('حذف المهام المنجزة','ستُحذف كل المهام المنجزة في هذه الصفحة. لا يمكن استرجاعها.','حذف المهام المنجزة',()=>{S.tasks=S.tasks.filter(t=>!(t.page===id&&t.done));save();render();toast('حُذفت المهام المنجزة')});
   else if(a==='reload')location.reload();
   else if(a==='uploadold'){const o=C.asking;first(o,true)}
@@ -522,19 +530,18 @@ document.addEventListener('click',e=>{
   else if(a==='plus'||a==='minus'){const row=b.closest('.row'),i=row.dataset.id,c=S.counts[i]??null;
     if(a==='minus'&&(c===null||c===0))return;
     const v=Math.max(0,r3((c??0)+(a==='plus'?1:-1)));const inp=$('input',row);inp.value=v;inp.removeAttribute('aria-invalid');setCount(i,v)}
-  else if(a==='starter'){S.items=STARTER.map(([cat,name,unit])=>({id:uid(),name,cat,unit,cost:0,min:0,open:0}));save();tab='items';render();toast('أضيفت القائمة. أدخل التكلفة ورصيد أول الفترة لكل صنف.')}
   else if(a==='item')dItem(id);
   else if(a==='paste')dPaste();
   else if(a==='close')dClose();
   else if(a==='settings')dSettings();
   else if(a==='delmove'){const m=S.moves.find(x=>x.id===id),it=S.items.find(i=>i.id===m.item);ask('حذف الحركة',`${TYPES[m.type]} ${N(fq(m.qty))} ${esc(it.unit)} من ${esc(it.name)}. لا يمكن استرجاعها.`,'حذف الحركة',()=>{S.moves=S.moves.filter(x=>x.id!==id);save();render();toast('حُذفت الحركة')})}
   else if(a==='delitem'){const it=S.items.find(i=>i.id===id);D.close();ask('حذف الصنف',`سيُحذف ${esc(it.name)} مع حركاته في الفترة الحالية. التقارير المقفلة لا تتأثر.`,'حذف الصنف',()=>{S.items=S.items.filter(i=>i.id!==id);S.moves=S.moves.filter(m=>m.item!==id);delete S.counts[id];save();render();toast('حُذف الصنف')})}
-  else if(a==='csvmoves'){const by=new Map(S.items.map(i=>[i.id,i]));download(`حركات-${today()}.csv`,csv([['التاريخ','النوع','الصنف','الوحدة','الكمية','التكلفة','القيمة','ملاحظة'],...S.moves.map(m=>{const i=by.get(m.item);return [m.date,TYPES[m.type],i.name,i.unit,m.qty,i.cost,Number((m.qty*i.cost).toFixed(2)),m.note]})]),'text/csv;charset=utf-8')}
-  else if(a==='csvhist'){const h=S.history.find(x=>x.id===id);if(h.first)return download(`جرد-أولي-${h.date}.csv`,csv([['القسم',...HF,'ملاحظة'],...h.rows.map(r=>[r.cat,r.name,r.unit,r.cost,r.bal,Number((r.bal*r.cost).toFixed(2)),r.actual===null?'لم يُعد':''])]),'text/csv;charset=utf-8');download(`جرد-${h.date}.csv`,csv([['القسم',...HC],...h.rows.map(r=>[r.cat,r.name,r.unit,r.cost,r.open,r.in,r.out,r.waste,r.book,r.actual===null?'لم يُعد':r.actual,r.diff??'',r.val===null?'':Number(r.val.toFixed(2))])]),'text/csv;charset=utf-8')}
+  else if(a==='csvmoves'){const by=new Map(S.items.map(i=>[i.id,i]));download(fileName(`حركات-${invName()}-${today()}.csv`),csv([['التاريخ','النوع','الصنف','الوحدة','الكمية','التكلفة','القيمة','ملاحظة'],...invMoves().map(m=>{const i=by.get(m.item);return [m.date,TYPES[m.type],i.name,i.unit,m.qty,i.cost,Number((m.qty*i.cost).toFixed(2)),m.note]})]),'text/csv;charset=utf-8')}
+  else if(a==='csvhist'){const h=S.history.find(x=>x.id===id);if(h.first)return download(fileName(`${nameOf(invOf(h))}-أولي-${h.date}.csv`),csv([['القسم',...HF,'ملاحظة'],...h.rows.map(r=>[r.cat,r.name,r.unit,r.cost,r.bal,Number((r.bal*r.cost).toFixed(2)),r.actual===null?'لم يُعد':''])]),'text/csv;charset=utf-8');download(fileName(`${nameOf(invOf(h))}-${h.date}.csv`),csv([['القسم',...HC],...h.rows.map(r=>[r.cat,r.name,r.unit,r.cost,r.open,r.in,r.out,r.waste,r.book,r.actual===null?'لم يُعد':r.actual,r.diff??'',r.val===null?'':Number(r.val.toFixed(2))])]),'text/csv;charset=utf-8')}
   else if(a==='print')window.print();
-  else if(a==='undo')ask('التراجع عن الإقفال','يعود الجرد مفتوحًا بأعداده وحركاته، ويُحذف تقريره من السجل. أي أعداد أدخلتها بعد الإقفال ستُستبدل.','التراجع عن الإقفال',()=>{const h=S.history.shift(),ids=new Set(S.items.map(i=>i.id));
-    for(const it of S.items)if(it.id in h.before.open)it.open=h.before.open[it.id];
-    S.moves=[...h.before.moves.filter(m=>ids.has(m.item)),...S.moves];S.counts=Object.fromEntries(Object.entries(h.before.counts).filter(([k])=>ids.has(k)));save();tab='count';render();toast('عاد الجرد مفتوحًا')});
+  else if(a==='undo')ask('التراجع عن الإقفال','يعود الجرد مفتوحًا بأعداده وحركاته، ويُحذف تقريره من السجل. أي أعداد أدخلتها بعد الإقفال ستُستبدل.','التراجع عن الإقفال',()=>{const h=hist()[0],mine=its(),ids=new Set(mine.map(i=>i.id));S.history=S.history.filter(x=>x!==h);
+    for(const it of mine)if(it.id in h.before.open)it.open=h.before.open[it.id];
+    S.moves=[...h.before.moves.filter(m=>ids.has(m.item)),...S.moves];for(const k of ids)delete S.counts[k];for(const k in h.before.counts)if(ids.has(k))S.counts[k]=h.before.counts[k];save();tab='count';render();toast('عاد الجرد مفتوحًا')});
   else if(a==='backup'){download(`نسخة-جرد-${today()}.json`,JSON.stringify(S),'application/json');toast('نُزّلت النسخة')}
   else if(a==='restore')$('#file').click();
 });
@@ -559,10 +566,10 @@ document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));const err=m=>{const x=$('.err',f);x?x.textContent=m:toast(m)};
   if(f.id==='itemForm'){
     const name=v.name.trim(),id=f.dataset.id;if(!name)return err('اكتب اسم الصنف.');
-    if(S.items.some(i=>i.name===name&&i.id!==id))return err('يوجد صنف بهذا الاسم.');
+    if(its().some(i=>i.name===name&&i.id!==id))return err('يوجد صنف بهذا الاسم.');
     const [cost,min,opn]=[v.cost,v.min,v.open].map(x=>num(x)??0);if(![cost,min,opn].every(okN))return err('التكلفة وحد الطلب والرصيد أرقام صفر أو أكبر.');
     const d={name,cat:v.cat.trim(),unit:v.unit.trim()||'حبة',cost,min,open:opn};
-    if(id)Object.assign(S.items.find(i=>i.id===id),d);else S.items.push({id:uid(),...d});
+    if(id)Object.assign(S.items.find(i=>i.id===id),d);else S.items.push({id:uid(),...invTag(),...d});
     save();D.close();render();toast(id?'حُفظ التعديل':'أضيف الصنف');
   }else if(f.id==='moveForm'){
     const qty=num(v.qty);if(!v.item)return err('اختر الصنف.');if(!okN(qty)||qty===0)return err('اكتب كمية أكبر من صفر.');if(!v.date)return err('اختر التاريخ.');
@@ -573,42 +580,42 @@ document.addEventListener('submit',e=>{
     for(let i=0;i<lines.length;i++){const c=lines[i].split('\t').map(x=>x.trim());if(i===0&&/^(اسم )?(ال)?صنف$/.test(c[0]))continue;if(!c[0])continue;
       const n=[3,4,5].map(k=>num(c[k]));if(n.some(x=>x!==null&&!okN(x)))return err(`السطر ${i+1}: التكلفة وحد الطلب والرصيد يجب أن تكون أرقامًا صفرًا أو أكبر.`);out.push([c,n])}
     if(!out.length)return err('الصق سطرًا واحدًا على الأقل.');
-    let add=0,upd=0;for(const [c,n] of out){let it=S.items.find(i=>i.name===c[0]);if(it)upd++;else{it={id:uid(),name:c[0],cat:'',unit:'حبة',cost:0,min:0,open:0};S.items.push(it);add++}
+    let add=0,upd=0;for(const [c,n] of out){let it=its().find(i=>i.name===c[0]);if(it)upd++;else{it={id:uid(),...invTag(),name:c[0],cat:'',unit:'حبة',cost:0,min:0,open:0};S.items.push(it);add++}
       if(c[1])it.cat=c[1];if(c[2])it.unit=c[2];['cost','min','open'].forEach((k,j)=>{if(n[j]!==null)it[k]=n[j]})}
     save();D.close();tab='items';render();toast(`أضيف ${add}، وحُدّث ${upd}`);
   }else if(f.id==='closeForm'){
     if(!v.date)return err('اختر تاريخ الجرد.');
-    const first=isFirst(),rows=[],t=totals(),before={open:{},moves:S.moves,counts:S.counts};
-    for(const [k,its] of groups(S.items))for(const it of its){const c=calc(it);rows.push({name:it.name,cat:k,unit:it.unit,cost:it.cost,open:it.open,...c,...(first?{diff:null,val:null,bal:c.actual??c.book}:{})});before.open[it.id]=it.open}
+    const first=isFirst(),rows=[],t=totals(),mine=its(),mv=invMoves(),before={open:{},moves:mv,counts:invCounts()};
+    for(const [k,l] of groups(mine))for(const it of l){const c=calc(it);rows.push({name:it.name,cat:k,unit:it.unit,cost:it.cost,open:it.open,...c,...(first?{diff:null,val:null,bal:c.actual??c.book}:{})});before.open[it.id]=it.open}
     if(first)t.short=t.over=t.net=0;
-    for(const it of S.items){const c=calc(it);it.next=c.actual??c.book}
-    for(const it of S.items){it.open=it.next;delete it.next}
-    if(S.history[0])delete S.history[0].before;
-    S.history.unshift({id:uid(),at:Date.now(),...(first?{first:true}:{}),date:v.date,by:v.by.trim(),note:v.note.trim(),cur:S.cur,t,rows,moves:before.moves,before});
-    S.moves=[];S.counts={};save();D.close();tab='history';render();toast(first?'أُقفل الجرد الأولي. الجرد القادم يبدأ من هذه الأرصدة.':'أُقفل الجرد. نزّل نسخة احتياطية من الإعدادات.');
+    for(const it of mine){const c=calc(it);it.next=c.actual??c.book}
+    for(const it of mine){it.open=it.next;delete it.next}
+    const prev=hist()[0];if(prev)delete prev.before;
+    S.history.unshift({id:uid(),at:Date.now(),...invTag(),...(first?{first:true}:{}),date:v.date,by:v.by.trim(),note:v.note.trim(),cur:S.cur,t,rows,moves:before.moves,before});
+    const gone=new Set(mv.map(m=>m.id));S.moves=S.moves.filter(m=>!gone.has(m.id));for(const it of mine)delete S.counts[it.id];save();D.close();tab='history';render();toast(first?'أُقفل الجرد الأولي. الجرد القادم يبدأ من هذه الأرصدة.':'أُقفل الجرد. نزّل نسخة احتياطية من الإعدادات.');
   }else if(f.id==='taskForm'||f.id==='taskEdit'){
     const what=v.what.trim();if(!what)return err('اكتب المهمة.');
     const due=v.due||(v.rep?today():''),d={what,due,rep:v.rep,note:v.note.trim(),day:due?dt(due).getDate():0};
     if(f.id==='taskEdit'){const t=S.tasks.find(x=>x.id===f.dataset.id);if(due===t.due&&t.day)d.day=t.day;Object.assign(t,d,{page:v.page});save();D.close();render();toast('حُفظ التعديل')}
     else{S.tasks.push({id:uid(),at:Date.now(),page:sec,...d,done:'',last:''});save();render();toast('أضيفت المهمة');$('#taskForm').elements.what.focus()}
   }else if(f.id==='pageForm'){
-    const name=v.name.trim(),id=f.dataset.id;if(!name)return err('اكتب اسم الصفحة.');if(name==='الجرد'||S.pages.some(p=>p.name===name&&p.id!==id))return err('توجد صفحة بهذا الاسم.');
+    const name=v.name.trim(),id=f.dataset.id;if(!name)return err('اكتب اسم الصفحة.');if(name===S.main||S.pages.some(p=>p.name===name&&p.id!==id))return err('توجد صفحة بهذا الاسم.');
     D.close();if(id){S.pages.find(p=>p.id===id).name=name;save();render();toast('حُفظ الاسم')}
-    else{const p={id:uid(),name,n:Math.max(0,...S.pages.map(x=>x.n||0))+1};S.pages.push(p);save();goSec(p.id);toast('أضيفت الصفحة')}
+    else{const p={id:uid(),name,n:Math.max(0,...S.pages.map(x=>x.n||0))+1,...(v.type==='inv'?{type:'inv'}:{})};S.pages.push(p);save();tab='count';goSec(p.id);toast('أضيفت الصفحة')}
   }else if(f.id==='loginForm'){
     if(!v.user.trim()||!v.pass)return err('اكتب اسم المستخدم وكلمة السر.');
     const b=$('.btn.main',f);b.disabled=true;err('');C.U.signInWithEmailAndPassword(C.auth,mailOf(v.user),v.pass).catch(x=>{b.disabled=false;err(authErr(x))});
   }else if(f.id==='passForm'){
     if(!v.old)return err('اكتب كلمة السر الحالية.');if(v.p1.length<8)return err('كلمة السر الجديدة 8 أحرف على الأقل.');if(v.p1!==v.p2)return err('كلمتا السر الجديدتان غير متطابقتين.');
     const U=C.U,u=C.auth.currentUser;U.reauthenticateWithCredential(u,U.EmailAuthProvider.credential(u.email,v.old)).then(()=>U.updatePassword(u,v.p1)).then(()=>{D.close();toast('تغيّرت كلمة السر')},x=>err(/credential|wrong/.test(x.code)?'كلمة السر الحالية غير صحيحة.':authErr(x)));
-  }else if(f.id==='setForm'){S.name=v.name.trim()||'جرد اللاونج';S.cur=v.cur.trim()||'ر.س';save();D.close();render();toast('حُفظت الإعدادات')}
+  }else if(f.id==='setForm'){S.name=v.name.trim()||'جرد اللاونج';S.cur=v.cur.trim()||'ر.س';S.main=v.main.trim()||blank().main;save();D.close();render();toast('حُفظت الإعدادات')}
 });
 window.addEventListener('storage',e=>{if(!C&&!CFG&&e.key===KEY){load();if(!D.open)render()}});
 D.addEventListener('close',()=>{if(C&&C.stale){C.stale=false;setTimeout(()=>{if(C.ready)refresh()})}});
 let used=false;try{used=!!localStorage.getItem('lounge-cloud')}catch(e){}
 if(CFG&&CFG.apiKey)boot();
 else if(used)gateMsg('تعذّر تحميل إعدادات الدخول. تأكد من الإنترنت ثم أعد المحاولة.',reloadBtn);
-else{load();render()}
+else{load();addSecond();render()}
 </script>
 </body>
 </html>
