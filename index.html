@@ -31,6 +31,7 @@ h1,h2,h3,p{margin:0}
 header{padding-block:1.25rem .75rem}
 .top{display:flex;align-items:center;justify-content:space-between;gap:1rem}
 h1{font-size:1.5rem;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end;flex:none}
 .secs{display:flex;gap:.4rem;overflow-x:auto;margin-top:1rem;padding:3px}
 .secs button{flex:none;background:none;border:1px solid var(--line);border-radius:.4rem;padding:.45rem 1.1rem;min-height:2.75rem;font-weight:550}
 .secs button[aria-current]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
@@ -129,6 +130,7 @@ hr{border:0;border-top:1px solid var(--line);margin-block:1.25rem}
 .gate code{display:block;direction:ltr;text-align:start;background:var(--bg);padding:.6rem;margin-top:.6rem;overflow-wrap:anywhere}
 #sync{font-size:.85rem;color:var(--soft)}#sync.off{color:var(--over)}
 @media (max-width:46rem){
+  .top{align-items:flex-start}.acts{flex-direction:column}.acts .btn{padding:.35rem .8rem;font-size:.9rem}
   .head{display:none}
   .row,.blind .row{grid-template-columns:minmax(0,1fr) 10.5rem;gap:.4rem .75rem}
   .row>.who{grid-column:1}.row>.step{grid-column:2;grid-row:1}
@@ -151,7 +153,7 @@ hr{border:0;border-top:1px solid var(--line);margin-block:1.25rem}
 <body>
 <div id="warn" role="alert" hidden>المتصفح لا يسمح بحفظ البيانات هنا. افتح الموقع في نافذة عادية (غير خفية) قبل بدء الجرد.</div>
 <header class="wrap" id="hd">
-  <div class="top"><div><h1 id="title"></h1><div id="sync" role="status" hidden></div></div><button class="btn" data-a="settings">الإعدادات والنسخ</button></div>
+  <div class="top"><div><h1 id="title"></h1><div id="sync" role="status" hidden></div></div><div class="acts"><button class="btn" data-a="settings">الإعدادات والنسخ</button><button class="btn bad" id="out" data-a="logout" hidden>تسجيل الخروج</button></div></div>
   <div class="secs" id="secs" role="navigation" aria-label="صفحات الموقع"></div>
   <nav id="sub" aria-label="أقسام الجرد">
     <button data-tab="count">العدّ الفعلي</button><button data-tab="moves">الحركة</button>
@@ -286,7 +288,7 @@ function start(){
     return first(blank())}
   show();
 }
-function show(){C.ready=true;C.asking=null;$('#hd').hidden=false;$('#sync').hidden=false;syncLabel();addSecond();render()}
+function show(){C.ready=true;C.asking=null;$('#hd').hidden=false;$('#sync').hidden=$('#out').hidden=false;syncLabel();addSecond();render()}
 function first(data,old){S={...blank(),...data};C.ready=true;C.base.meta={};const p=push();show();if(old&&p)p.then(ok=>{if(ok){try{localStorage.removeItem(KEY)}catch(e){}toast('رُفعت بياناتك إلى حسابك')}})}
 function push(){
   if(!C.ready)return;
@@ -498,7 +500,7 @@ function dTask(id){const t=S.tasks.find(x=>x.id===id);
 function dSettings(){open(`<form id="setForm"><h2 id="dlgT">الإعدادات والنسخ</h2><div class="grid2"><label class="f">اسم الموقع<input name="name" value="${esc(S.name)}" maxlength="50"></label><label class="f">اسم الجرد الأول<input name="main" value="${esc(S.main)}" maxlength="30"></label><label class="f">العملة<input name="cur" value="${esc(S.cur)}" maxlength="8"></label></div>${actions('حفظ الإعدادات')}</form>
   ${C?`<hr><h2>الحساب</h2><p class="note">أنت مسجّل باسم ${N(esc(userOf(C.user.email)))}</p>
   <form id="passForm" novalidate><input type="text" autocomplete="username" value="${esc(userOf(C.user.email))}" hidden><div class="grid2"><label class="f all">كلمة السر الحالية<input type="password" name="old" autocomplete="current-password" dir="ltr"></label><label class="f">كلمة السر الجديدة<input type="password" name="p1" autocomplete="new-password" dir="ltr"></label><label class="f">تأكيد الجديدة<input type="password" name="p2" autocomplete="new-password" dir="ltr"></label></div>
-  <div class="err" role="alert"></div><div class="bar" style="margin-bottom:0"><button class="btn">تغيير كلمة السر</button><button type="button" class="btn bad" data-a="logout">تسجيل الخروج</button></div></form>`:''}
+  <div class="err" role="alert"></div><div class="bar" style="margin-bottom:0"><button class="btn">تغيير كلمة السر</button></div></form>`:''}
   <hr><h2>النسخة الاحتياطية</h2><p class="note">${C?'بياناتك محفوظة على حسابك وتظهر على كل أجهزتك. نزّل نسخة بعد كل جرد للاحتياط.':'بياناتك محفوظة في متصفح هذا الجهاز فقط. نزّل نسخة بعد كل جرد، واستخدمها لنقل البيانات إلى جهاز آخر.'}</p>
   <div class="bar" style="margin-bottom:0"><button class="btn" data-a="backup">تنزيل نسخة</button><button class="btn" data-a="restore">استعادة نسخة</button></div>`)}
 
