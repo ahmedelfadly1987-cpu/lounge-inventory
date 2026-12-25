@@ -110,6 +110,10 @@ hr{border:0;border-top:1px solid var(--line);margin-block:1.25rem}
 #toast{position:fixed;inset-inline:1rem;bottom:1.25rem;margin-inline:auto;width:fit-content;max-width:calc(100% - 2rem);background:var(--ink);color:var(--bg);padding:.7rem 1.1rem;border-radius:.4rem;z-index:20}
 #warn{background:var(--short-bg);color:var(--short);padding:.7rem 1rem}
 
+.gate{max-width:25rem;margin:12vh auto 0;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:.4rem;padding:1.5rem}
+.gate h1{margin-bottom:1rem}.gate label.f{margin-top:.8rem}.gate .btn{width:100%;margin-top:.6rem}
+.gate code{display:block;direction:ltr;text-align:start;background:var(--bg);padding:.6rem;margin-top:.6rem;overflow-wrap:anywhere}
+#sync{font-size:.85rem;color:var(--soft)}#sync.off{color:var(--over)}
 @media (max-width:46rem){
   .head{display:none}
   .row,.blind .row{grid-template-columns:minmax(0,1fr) 10.5rem;gap:.4rem .75rem}
@@ -132,8 +136,8 @@ hr{border:0;border-top:1px solid var(--line);margin-block:1.25rem}
 </head>
 <body>
 <div id="warn" role="alert" hidden>المتصفح لا يسمح بحفظ البيانات هنا. افتح الموقع في نافذة عادية (غير خفية) قبل بدء الجرد.</div>
-<header class="wrap">
-  <div class="top"><h1 id="title"></h1><button class="btn" data-a="settings">الإعدادات والنسخ</button></div>
+<header class="wrap" id="hd">
+  <div class="top"><div><h1 id="title"></h1><div id="sync" role="status" hidden></div></div><button class="btn" data-a="settings">الإعدادات والنسخ</button></div>
   <nav aria-label="أقسام الموقع">
     <button data-tab="count">الجرد</button><button data-tab="moves">الحركة</button>
     <button data-tab="items">الأصناف</button><button data-tab="history">السجل</button>
@@ -144,6 +148,7 @@ hr{border:0;border-top:1px solid var(--line);margin-block:1.25rem}
 <div id="toast" role="status" hidden></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 
+<script src="config.js"></script>
 <script>
 'use strict';
 const KEY='lounge-inventory-v1';
@@ -186,7 +191,105 @@ const okN=n=>n!==null&&!Number.isNaN(n)&&n>=0;
 function valid(d){return d&&typeof d==='object'&&Array.isArray(d.items)&&Array.isArray(d.moves)&&Array.isArray(d.history)&&d.counts&&typeof d.counts==='object'}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(valid(d))S={...blank(),...d}}catch(e){}
   try{localStorage.setItem(KEY+'-t','1');localStorage.removeItem(KEY+'-t')}catch(e){canSave=false;$('#warn').hidden=false}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));canSave=true;$('#warn').hidden=true}catch(e){canSave=false;$('#warn').hidden=false}}
+function save(){if(C){push();return}try{localStorage.setItem(KEY,JSON.stringify(S));canSave=true;$('#warn').hidden=true}catch(e){canSave=false;$('#warn').hidden=false}}
+
+/* ---------- الحساب والمزامنة (تعمل عند وجود config.js) ---------- */
+const CFG=window.LOUNGE_CLOUD,SDK='https://www.gstatic.com/firebasejs/13.5.1/',MAIL='@example.com';
+let C=null;
+const mailOf=u=>{u=u.trim().toLowerCase();return u.includes('@')?u:u+MAIL};
+const userOf=m=>m.endsWith(MAIL)?m.slice(0,-MAIL.length):m;
+/* JSON بترتيب ثابت للمقارنة */
+const st=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort((a,b)=>a[0]<b[0]?-1:1)):v);
+function flat(s){const by=a=>Object.fromEntries(a.map(({id,...x})=>[id,x]));
+  return {meta:{name:s.name,cur:s.cur,blind:!!s.blind},items:by(s.items),moves:by(s.moves),counts:{...s.counts},history:Object.fromEntries(s.history.map(h=>[h.id,st(h)]))}}
+function gate(html){$('#hd').hidden=true;$('#main').innerHTML=`<div class="gate"><h1>${esc(S.name)}</h1>${html}</div>`}
+const gateMsg=(t,b='')=>gate(`<p>${t}</p>${b}`);
+const reloadBtn='<button class="btn main" data-a="reload">إعادة المحاولة</button>',outBtn='<button class="btn" data-a="logout">تسجيل الخروج</button>';
+function vLogin(){gate(`<form id="loginForm" novalidate><label class="f">اسم المستخدم<input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr"></label>
+  <label class="f">كلمة السر<input name="pass" type="password" autocomplete="current-password" dir="ltr"></label>
+  <label class="check"><input type="checkbox" data-show> إظهار كلمة السر</label><div class="err" role="alert"></div><button class="btn main">تسجيل الدخول</button></form>`);$('[name=user]').focus()}
+function authErr(e){const c=String(e&&e.code||'');
+  if(/invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(c))return 'اسم المستخدم أو كلمة السر غير صحيحة.';
+  if(/too-many/.test(c))return 'محاولات كثيرة. انتظر بضع دقائق ثم حاول مرة أخرى.';
+  if(/network/.test(c))return 'لا يوجد اتصال بالإنترنت. اتصل ثم حاول مرة أخرى.';
+  if(/weak-password/.test(c))return 'اختر كلمة سر أطول وأصعب.';
+  if(/operation-not-allowed|configuration-not-found/.test(c))return 'فعّل Email/Password من صفحة Authentication في Firebase.';
+  if(/api-key/.test(c))return 'قيمة apiKey في ملف config.js غير صحيحة. أعد خطوة الربط.';
+  return 'تعذّر إتمام العملية. '+c}
+async function boot(){
+  try{localStorage.setItem('lounge-cloud','1')}catch(e){}
+  gateMsg('جارٍ الاتصال…');
+  let A,U,F;try{[A,U,F]=await Promise.all(['app','auth','firestore'].map(x=>import(SDK+`firebase-${x}.js`)))}catch(e){return gateMsg('تعذّر تحميل خدمة الدخول. تأكد من الإنترنت.',reloadBtn)}
+  const app=A.initializeApp({apiKey:CFG.apiKey,projectId:CFG.projectId,authDomain:CFG.projectId+'.firebaseapp.com'});
+  const db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
+  const auth=U.getAuth(app);
+  C={U,F,auth,db,main:F.doc(db,'lounge','main'),hist:F.collection(db,'lounge','main','history'),ready:false,base:null,wait:null,seq:0,me:uid(),subs:[]};
+  U.onAuthStateChanged(auth,u=>{if(C.leaving)return;C.subs.forEach(f=>f());C.subs=[];C.ready=false;C.gotMain=C.gotHist=false;u?enter(u):vLogin()});
+}
+function enter(u){
+  C.user=u;C.base=flat({...blank(),items:[],history:[]});gateMsg('جارٍ تحميل بيانات الجرد…');
+  clearTimeout(C.slow);C.slow=setTimeout(()=>{if(!C.ready&&!C.asking)gateMsg('التحميل أطول من المعتاد. تأكد من الإنترنت، ومن إنشاء Firestore Database في Firebase.',reloadBtn+outBtn)},15000);
+  const bad=e=>{clearTimeout(C.slow);C.ready=false;gate(e.code==='permission-denied'?`<p>تم الدخول، لكن قواعد قاعدة البيانات لا تسمح لهذا المستخدم. تأكد أن هذا العنوان مكتوب في صفحة Rules:</p><code>${esc(u.email)}</code>${reloadBtn}${outBtn}`:`<p>تعذّر تحميل البيانات. ${esc(e.code||'')}</p>${reloadBtn}${outBtn}`)};
+  const o={includeMetadataChanges:true};
+  C.subs=[C.F.onSnapshot(C.main,o,onMain,bad),C.F.onSnapshot(C.hist,o,onHist,bad)];
+}
+function onMain(snap){
+  C.mMeta=snap.metadata;syncLabel();
+  if(!snap.exists()){if(!snap.metadata.fromCache&&!C.ready){C.gotMain=true;C.none=true;start()}return}
+  const d=snap.data();C.lastMain=d;
+  if(C.wait){if(d.w!==C.wait)return;C.wait=null}
+  applyMain(d);
+}
+function applyMain(d){
+  const list=o=>Object.entries(o||{}).map(([id,x])=>({id,...x}));
+  const items=list(d.items).sort((a,b)=>(a.n||0)-(b.n||0)),ids=new Set(items.map(i=>i.id));
+  const next={...S,name:d.name||blank().name,cur:d.cur||blank().cur,blind:!!d.blind,items,moves:list(d.moves).sort((a,b)=>a.at-b.at),counts:{...d.counts}};
+  const f=flat(next);C.base={...f,history:C.base.history};
+  next.moves=next.moves.filter(m=>ids.has(m.item));
+  const diff=st({...flat(S),history:0})!==st({...flat(next),history:0});S=next;C.none=false;C.gotMain=true;
+  if(!C.ready)start();else if(diff)refresh();
+}
+function onHist(q){
+  C.hMeta=q.metadata;syncLabel();
+  const h=q.docs.map(x=>JSON.parse(x.data().json)).sort((a,b)=>b.at-a.at),f=Object.fromEntries(h.map(x=>[x.id,st(x)]));
+  const diff=st(f)!==st(flat(S).history);S.history=h;C.base.history=f;C.gotHist=true;
+  if(!C.ready)start();else if(diff)refresh();
+}
+function start(){
+  if(!C.gotMain||!C.gotHist||C.asking)return;clearTimeout(C.slow);
+  if(C.none){let old=null;try{old=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+    if(valid(old)&&old.items.length){C.asking=old;return gate(`<p>على هذا الجهاز جرد محفوظ فيه ${N(old.items.length)} صنفًا و${N(old.history.length)} جردًا مقفلًا. هل ترفعه إلى حسابك؟</p><button class="btn main" data-a="uploadold">رفع بياناتي إلى الحساب</button><button class="btn" data-a="startnew">البدء من جديد</button>`)}
+    return first(blank())}
+  show();
+}
+function show(){C.ready=true;C.asking=null;$('#hd').hidden=false;$('#sync').hidden=false;syncLabel();render()}
+function first(data,old){S={...blank(),...data};C.ready=true;C.base.meta={};const p=push();show();if(old&&p)p.then(ok=>{if(ok){try{localStorage.removeItem(KEY)}catch(e){}toast('رُفعت بياناتك إلى حسابك')}})}
+function push(){
+  if(!C.ready)return;
+  let mx=Math.max(0,...S.items.map(i=>i.n||0));for(const i of S.items)if(!i.n)i.n=++mx;
+  S.history.forEach((h,i)=>{if(!h.at)h.at=(Date.parse(h.date)||0)+(S.history.length-i)});
+  const now=flat(S),b=C.base,F=C.F,patch={},batch=F.writeBatch(C.db);let any=false;
+  for(const k in now.meta)if(now.meta[k]!==b.meta[k]){patch[k]=now.meta[k];any=true}
+  for(const part of ['items','moves','counts']){const p={};
+    for(const id in now[part])if(st(now[part][id])!==st(b[part][id]))p[id]=now[part][id];
+    for(const id in b[part])if(!(id in now[part]))p[id]=F.deleteField();
+    if(Object.keys(p).length){patch[part]=p;any=true}}
+  for(const h of S.history)if(now.history[h.id]!==b.history[h.id]){batch.set(F.doc(C.hist,h.id),{at:h.at,date:h.date,json:now.history[h.id]});any=true}
+  for(const id in b.history)if(!(id in now.history)){batch.delete(F.doc(C.hist,id));any=true}
+  if(!any)return;
+  const w=C.wait=C.me+'-'+(++C.seq);patch.w=w;batch.set(C.main,patch,{merge:true});C.base=now;
+  return batch.commit().then(()=>true,e=>{if(C.wait===w)C.wait=null;toast('لم يُحفظ آخر تعديل على حسابك. '+(e.code||''));if(C.lastMain)applyMain(C.lastMain);return false});
+}
+function syncLabel(){const el=$('#sync'),m=[C.mMeta,C.hMeta].filter(Boolean),off=m.some(x=>x.fromCache),p=m.some(x=>x.hasPendingWrites);C.pending=p;
+  el.className=off?'off':'';el.textContent=off?(p?'بدون اتصال. تعديلاتك محفوظة هنا وستُرفع عند عودة الإنترنت':'بدون اتصال'):p?'جارٍ الحفظ…':'محفوظ على حسابك'}
+/* تحديث الشاشة عند وصول تعديل من جهاز آخر دون مقاطعة الكتابة */
+function refresh(){
+  const f=$('#moveForm');if(D.open||(f&&(f.qty.value||f.note.value))){C.stale=true;return}
+  const a=document.activeElement,row=a&&a.matches('[data-count]')?a.closest('.row').dataset.id:null,s=a&&a.matches('[data-q]');
+  render();const n=row?$(`.row[data-id="${row}"] input`):s?$('[data-q]'):null;if(n){n.focus();const e=n.value.length;try{n.setSelectionRange(e,e)}catch(_){}}
+}
+async function logout(){C.leaving=true;C.subs.forEach(f=>f());gateMsg('جارٍ تسجيل الخروج…');try{await C.U.signOut(C.auth);await C.F.terminate(C.db);await C.F.clearIndexedDbPersistence(C.db)}catch(e){}location.reload()}
+
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function csv(rows){return '\ufeff'+rows.map(r=>r.map(c=>{let s=typeof c==='number'?String(c):String(c??'');if(typeof c!=='number'&&/^[=+\-@\t]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n')}
@@ -313,7 +416,10 @@ function dClose(){const t=totals(),left=t.n-t.done;
   open(`<form id="closeForm"><h2 id="dlgT">إقفال الجرد</h2><p>${left?`لم يُعد ${N(left)} من الأصناف، وسيُرحَّل رصيدها الدفتري كما هو. `:''}العدد الفعلي يصبح رصيد أول الفترة الجديدة، وتنتقل الحركات إلى السجل.</p>
   <div class="grid2" style="margin-top:.75rem"><label class="f">تاريخ الجرد<input type="date" name="date" value="${today()}"></label><label class="f">القائم بالجرد<input name="by" maxlength="60" value="${esc(S.history[0]?.by||'')}"></label><label class="f all">ملاحظة (اختياري)<input name="note" maxlength="200"></label></div>${actions('إقفال الجرد')}</form>`)}
 function dSettings(){open(`<form id="setForm"><h2 id="dlgT">الإعدادات والنسخ</h2><div class="grid2"><label class="f">اسم الموقع<input name="name" value="${esc(S.name)}" maxlength="50"></label><label class="f">العملة<input name="cur" value="${esc(S.cur)}" maxlength="8"></label></div>${actions('حفظ الإعدادات')}</form>
-  <hr><h2>النسخة الاحتياطية</h2><p class="note">بياناتك محفوظة في متصفح هذا الجهاز فقط. نزّل نسخة بعد كل جرد، واستخدمها لنقل البيانات إلى جهاز آخر.</p>
+  ${C?`<hr><h2>الحساب</h2><p class="note">أنت مسجّل باسم ${N(esc(userOf(C.user.email)))}</p>
+  <form id="passForm" novalidate><input type="text" autocomplete="username" value="${esc(userOf(C.user.email))}" hidden><div class="grid2"><label class="f all">كلمة السر الحالية<input type="password" name="old" autocomplete="current-password" dir="ltr"></label><label class="f">كلمة السر الجديدة<input type="password" name="p1" autocomplete="new-password" dir="ltr"></label><label class="f">تأكيد الجديدة<input type="password" name="p2" autocomplete="new-password" dir="ltr"></label></div>
+  <div class="err" role="alert"></div><div class="bar" style="margin-bottom:0"><button class="btn">تغيير كلمة السر</button><button type="button" class="btn bad" data-a="logout">تسجيل الخروج</button></div></form>`:''}
+  <hr><h2>النسخة الاحتياطية</h2><p class="note">${C?'بياناتك محفوظة على حسابك وتظهر على كل أجهزتك. نزّل نسخة بعد كل جرد للاحتياط.':'بياناتك محفوظة في متصفح هذا الجهاز فقط. نزّل نسخة بعد كل جرد، واستخدمها لنقل البيانات إلى جهاز آخر.'}</p>
   <div class="bar" style="margin-bottom:0"><button class="btn" data-a="backup">تنزيل نسخة</button><button class="btn" data-a="restore">استعادة نسخة</button></div>`)}
 
 /* ---------- الأحداث ---------- */
@@ -327,6 +433,10 @@ document.addEventListener('click',e=>{
   if(b.dataset.tab){tab=b.dataset.tab;q='';render();return}
   const a=b.dataset.a,id=b.dataset.id;if(!a)return;
   if(a==='x')D.close();
+  else if(a==='reload')location.reload();
+  else if(a==='uploadold'){const o=C.asking;first(o,true)}
+  else if(a==='startnew')first(blank());
+  else if(a==='logout'){if(D.open)D.close();C.pending?ask('تسجيل الخروج','توجد تعديلات لم تُرفع بعد، وستضيع إذا خرجت الآن. انتظر حتى يظهر «محفوظ على حسابك».','الخروج وحذف التعديلات',logout):logout()}
   else if(a==='yes'){const f=onYes;D.close();f&&f()}
   else if(a==='plus'||a==='minus'){const row=b.closest('.row'),i=row.dataset.id,c=S.counts[i]??null;
     if(a==='minus'&&(c===null||c===0))return;
@@ -355,7 +465,8 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;
-  if(t.matches('[data-blind]')){S.blind=t.checked;save();render()}
+  if(t.matches('[data-show]'))$('[name=pass]').type=t.checked?'text':'password';
+  else if(t.matches('[data-blind]')){S.blind=t.checked;save();render()}
   else if(t.matches('[data-count]')&&t.getAttribute('aria-invalid')){t.value=S.counts[t.closest('.row').dataset.id]??'';t.removeAttribute('aria-invalid');toast('اكتب رقمًا صفرًا أو أكبر')}
   else if(t.id==='file'){const f=t.files[0];t.value='';if(!f)return;f.text().then(x=>{let d;try{d=JSON.parse(x)}catch(_){}
     D.close();if(!valid(d)){toast('هذا الملف ليس نسخة من هذا الموقع. اختر ملف JSON الذي نزّلته من هنا.');return}
@@ -390,12 +501,22 @@ document.addEventListener('submit',e=>{
     for(const it of S.items){const c=calc(it);it.next=c.actual??c.book}
     for(const it of S.items){it.open=it.next;delete it.next}
     if(S.history[0])delete S.history[0].before;
-    S.history.unshift({id:uid(),date:v.date,by:v.by.trim(),note:v.note.trim(),cur:S.cur,t,rows,moves:before.moves,before});
+    S.history.unshift({id:uid(),at:Date.now(),date:v.date,by:v.by.trim(),note:v.note.trim(),cur:S.cur,t,rows,moves:before.moves,before});
     S.moves=[];S.counts={};save();D.close();tab='history';render();toast('أُقفل الجرد. نزّل نسخة احتياطية من الإعدادات.');
+  }else if(f.id==='loginForm'){
+    if(!v.user.trim()||!v.pass)return err('اكتب اسم المستخدم وكلمة السر.');
+    const b=$('.btn.main',f);b.disabled=true;err('');C.U.signInWithEmailAndPassword(C.auth,mailOf(v.user),v.pass).catch(x=>{b.disabled=false;err(authErr(x))});
+  }else if(f.id==='passForm'){
+    if(!v.old)return err('اكتب كلمة السر الحالية.');if(v.p1.length<8)return err('كلمة السر الجديدة 8 أحرف على الأقل.');if(v.p1!==v.p2)return err('كلمتا السر الجديدتان غير متطابقتين.');
+    const U=C.U,u=C.auth.currentUser;U.reauthenticateWithCredential(u,U.EmailAuthProvider.credential(u.email,v.old)).then(()=>U.updatePassword(u,v.p1)).then(()=>{D.close();toast('تغيّرت كلمة السر')},x=>err(/credential|wrong/.test(x.code)?'كلمة السر الحالية غير صحيحة.':authErr(x)));
   }else if(f.id==='setForm'){S.name=v.name.trim()||'جرد اللاونج';S.cur=v.cur.trim()||'ر.س';save();D.close();render();toast('حُفظت الإعدادات')}
 });
-window.addEventListener('storage',e=>{if(e.key===KEY){load();if(!D.open)render()}});
-load();render();
+window.addEventListener('storage',e=>{if(!C&&!CFG&&e.key===KEY){load();if(!D.open)render()}});
+D.addEventListener('close',()=>{if(C&&C.stale){C.stale=false;setTimeout(()=>{if(C.ready)refresh()})}});
+let used=false;try{used=!!localStorage.getItem('lounge-cloud')}catch(e){}
+if(CFG&&CFG.apiKey)boot();
+else if(used)gateMsg('تعذّر تحميل إعدادات الدخول. تأكد من الإنترنت ثم أعد المحاولة.',reloadBtn);
+else{load();render()}
 </script>
 </body>
 </html>
