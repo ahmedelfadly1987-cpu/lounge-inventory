@@ -31,6 +31,20 @@ h1,h2,h3,p{margin:0}
 header{padding-block:1.25rem .75rem}
 .top{display:flex;align-items:center;justify-content:space-between;gap:1rem}
 h1{font-size:1.5rem;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.secs{display:flex;gap:.4rem;overflow-x:auto;margin-top:1rem;padding:3px}
+.secs button{flex:none;background:none;border:1px solid var(--line);border-radius:.4rem;padding:.45rem 1.1rem;min-height:2.75rem;font-weight:550}
+.secs button[aria-current]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.secs button.add{border-style:dashed;color:var(--brand)}
+.secs .n{display:inline-block;min-width:1.5rem;padding:0 .4rem;margin-inline-start:.5rem;border-radius:1rem;background:var(--short-bg);color:var(--short);font-size:.85rem;text-align:center}
+.tasks{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:.4rem}
+.tasks li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.25rem .9rem;align-items:center;padding:.6rem 1rem}
+.tasks li+li{border-top:1px solid var(--line)}
+.tasks .tick{display:grid;place-items:center;width:2.75rem;height:2.75rem;margin-inline-start:-.7rem;cursor:pointer}
+.tasks .t{overflow-wrap:anywhere;font-weight:550}.tasks .done .t{font-weight:400;color:var(--soft);text-decoration:line-through}
+.gh{font-size:1rem;margin:1.25rem 0 .5rem}.gh.late{color:var(--short)}
+.ph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;margin-top:1.25rem}
+details.fin{margin-top:1.25rem}details.fin summary{cursor:pointer;padding:.6rem 0;font-weight:600}
+#toast button{background:none;border:0;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:.25em;margin-inline-start:.8rem;padding:.2rem}
 nav{display:flex;gap:.25rem;border-bottom:1px solid var(--line);margin-top:.75rem;overflow-x:auto}
 nav button{background:none;border:0;border-bottom:3px solid transparent;padding:.65rem .9rem;color:var(--soft);white-space:nowrap;min-height:2.75rem}
 nav button[aria-current]{color:var(--ink);border-color:var(--brand);font-weight:600}
@@ -129,7 +143,7 @@ hr{border:0;border-top:1px solid var(--line);margin-block:1.25rem}
 @media print{
   :root{--bg:#fff;--surface:#fff;--ink:#000;--soft:#333;--line:#999;--tint:#eee;--short:#900;--over:#640;--ok:#040;--brand:#000}
   body{padding:0;font-size:10pt}
-  nav,.btn,.link,.bar,#toast,.step button,details.h:not([open]){display:none!important}
+  nav,.secs,.tick,.form,.btn,.link,.bar,#toast,.step button,details.h:not([open]){display:none!important}
   .scroll{overflow:visible}th,td{padding:.25rem .4rem}
 }
 </style>
@@ -138,8 +152,9 @@ hr{border:0;border-top:1px solid var(--line);margin-block:1.25rem}
 <div id="warn" role="alert" hidden>المتصفح لا يسمح بحفظ البيانات هنا. افتح الموقع في نافذة عادية (غير خفية) قبل بدء الجرد.</div>
 <header class="wrap" id="hd">
   <div class="top"><div><h1 id="title"></h1><div id="sync" role="status" hidden></div></div><button class="btn" data-a="settings">الإعدادات والنسخ</button></div>
-  <nav aria-label="أقسام الموقع">
-    <button data-tab="count">الجرد</button><button data-tab="moves">الحركة</button>
+  <div class="secs" id="secs" role="navigation" aria-label="صفحات الموقع"></div>
+  <nav id="sub" aria-label="أقسام الجرد">
+    <button data-tab="count">العدّ الفعلي</button><button data-tab="moves">الحركة</button>
     <button data-tab="items">الأصناف</button><button data-tab="history">السجل</button>
   </nav>
 </header>
@@ -161,7 +176,10 @@ const STARTER=[
  ['مأكولات وتسالي','مكسرات','كجم'],['مأكولات وتسالي','شيبس','كرتون'],
  ['مستهلكات','أكواب ورقية','كرتون'],['مستهلكات','مناديل','كرتون'],['مستهلكات','أكياس نفايات','رول']
 ];
-const blank=()=>({v:1,name:'جرد اللاونج',cur:'ر.س',blind:false,items:[],moves:[],counts:{},history:[]});
+const PAGE0=()=>[{id:'tasks',name:'المهام',n:1}];
+const REP={'':'لا تتكرر',day:'كل يوم',week:'كل أسبوع',month:'كل شهر'};
+const blank=()=>({v:1,name:'جرد اللاونج',cur:'ر.س',blind:false,items:[],moves:[],counts:{},history:[],pages:PAGE0(),tasks:[]});
+let sec=decodeURIComponent(location.hash.slice(1))||'inv';
 let S=blank(),tab='count',q='',canSave=true;
 
 /* ---------- أدوات ---------- */
@@ -201,7 +219,7 @@ const userOf=m=>m.endsWith(MAIL)?m.slice(0,-MAIL.length):m;
 /* JSON بترتيب ثابت للمقارنة */
 const st=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort((a,b)=>a[0]<b[0]?-1:1)):v);
 function flat(s){const by=a=>Object.fromEntries(a.map(({id,...x})=>[id,x]));
-  return {meta:{name:s.name,cur:s.cur,blind:!!s.blind},items:by(s.items),moves:by(s.moves),counts:{...s.counts},history:Object.fromEntries(s.history.map(h=>[h.id,st(h)]))}}
+  return {meta:{name:s.name,cur:s.cur,blind:!!s.blind},items:by(s.items),moves:by(s.moves),counts:{...s.counts},pages:by(s.pages),tasks:by(s.tasks),history:Object.fromEntries(s.history.map(h=>[h.id,st(h)]))}}
 function gate(html){$('#hd').hidden=true;$('#main').innerHTML=`<div class="gate"><h1>${esc(S.name)}</h1>${html}</div>`}
 const gateMsg=(t,b='')=>gate(`<p>${t}</p>${b}`);
 const reloadBtn='<button class="btn main" data-a="reload">إعادة المحاولة</button>',outBtn='<button class="btn" data-a="logout">تسجيل الخروج</button>';
@@ -227,7 +245,7 @@ async function boot(){
   U.onAuthStateChanged(auth,u=>{if(C.leaving)return;C.subs.forEach(f=>f());C.subs=[];C.ready=false;C.gotMain=C.gotHist=false;u?enter(u):vLogin()});
 }
 function enter(u){
-  C.user=u;C.base=flat({...blank(),items:[],history:[]});gateMsg('جارٍ تحميل بيانات الجرد…');
+  C.user=u;C.base=flat({...blank(),pages:[]});gateMsg('جارٍ تحميل بيانات الجرد…');
   clearTimeout(C.slow);C.slow=setTimeout(()=>{if(!C.ready&&!C.asking)gateMsg('التحميل أطول من المعتاد. تأكد من الإنترنت، ومن إنشاء Firestore Database في Firebase.',reloadBtn+outBtn)},15000);
   const bad=e=>{clearTimeout(C.slow);C.ready=false;gate(e.code==='permission-denied'?`<p>تم الدخول، لكن قواعد قاعدة البيانات لا تسمح لهذا المستخدم. تأكد أن هذا العنوان مكتوب في صفحة Rules:</p><code>${esc(u.email)}</code>${reloadBtn}${outBtn}`:`<p>تعذّر تحميل البيانات. ${esc(e.code||'')}</p>${reloadBtn}${outBtn}`)};
   const o={includeMetadataChanges:true};
@@ -243,8 +261,8 @@ function onMain(snap){
 function applyMain(d){
   const list=o=>Object.entries(o||{}).map(([id,x])=>({id,...x}));
   const items=list(d.items).sort((a,b)=>(a.n||0)-(b.n||0)),ids=new Set(items.map(i=>i.id));
-  const next={...S,name:d.name||blank().name,cur:d.cur||blank().cur,blind:!!d.blind,items,moves:list(d.moves).sort((a,b)=>a.at-b.at),counts:{...d.counts}};
-  const f=flat(next);C.base={...f,history:C.base.history};
+  const next={...S,name:d.name||blank().name,cur:d.cur||blank().cur,blind:!!d.blind,items,moves:list(d.moves).sort((a,b)=>a.at-b.at),counts:{...d.counts},pages:d.pages?list(d.pages).sort((a,b)=>(a.n||0)-(b.n||0)):PAGE0(),tasks:list(d.tasks).sort((a,b)=>a.at-b.at)};
+  const f=flat(next);if(!d.pages)f.pages={};C.base={...f,history:C.base.history};
   next.moves=next.moves.filter(m=>ids.has(m.item));
   const diff=st({...flat(S),history:0})!==st({...flat(next),history:0});S=next;C.none=false;C.gotMain=true;
   if(!C.ready)start();else if(diff)refresh();
@@ -270,7 +288,7 @@ function push(){
   S.history.forEach((h,i)=>{if(!h.at)h.at=(Date.parse(h.date)||0)+(S.history.length-i)});
   const now=flat(S),b=C.base,F=C.F,patch={},batch=F.writeBatch(C.db);let any=false;
   for(const k in now.meta)if(now.meta[k]!==b.meta[k]){patch[k]=now.meta[k];any=true}
-  for(const part of ['items','moves','counts']){const p={};
+  for(const part of ['items','moves','counts','pages','tasks']){const p={};
     for(const id in now[part])if(st(now[part][id])!==st(b[part][id]))p[id]=now[part][id];
     for(const id in b[part])if(!(id in now[part]))p[id]=F.deleteField();
     if(Object.keys(p).length){patch[part]=p;any=true}}
@@ -284,13 +302,13 @@ function syncLabel(){const el=$('#sync'),m=[C.mMeta,C.hMeta].filter(Boolean),off
   el.className=off?'off':'';el.textContent=off?(p?'بدون اتصال. تعديلاتك محفوظة هنا وستُرفع عند عودة الإنترنت':'بدون اتصال'):p?'جارٍ الحفظ…':'محفوظ على حسابك'}
 /* تحديث الشاشة عند وصول تعديل من جهاز آخر دون مقاطعة الكتابة */
 function refresh(){
-  const f=$('#moveForm');if(D.open||(f&&(f.qty.value||f.note.value))){C.stale=true;return}
+  const f=$('#moveForm'),g=$('#taskForm');if(D.open||(f&&(f.qty.value||f.note.value))||(g&&(g.elements.what.value||g.elements.note.value))){C.stale=true;return}
   const a=document.activeElement,row=a&&a.matches('[data-count]')?a.closest('.row').dataset.id:null,s=a&&a.matches('[data-q]');
   render();const n=row?$(`.row[data-id="${row}"] input`):s?$('[data-q]'):null;if(n){n.focus();const e=n.value.length;try{n.setSelectionRange(e,e)}catch(_){}}
 }
 async function logout(){C.leaving=true;C.subs.forEach(f=>f());gateMsg('جارٍ تسجيل الخروج…');try{await C.U.signOut(C.auth);await C.F.terminate(C.db);await C.F.clearIndexedDbPersistence(C.db)}catch(e){}location.reload()}
 
-let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
+let tt,undoFn=null;function toast(m,undo){const t=$('#toast');t.textContent=m;undoFn=undo||null;if(undo)t.insertAdjacentHTML('beforeend','<button data-a="undotoast">تراجع</button>');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?7000:3500)}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function csv(rows){return '\ufeff'+rows.map(r=>r.map(c=>{let s=typeof c==='number'?String(c):String(c??'');if(typeof c!=='number'&&/^[=+\-@\t]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n')}
 
@@ -314,7 +332,10 @@ const match=it=>!q||(it.name+' '+it.cat).toLowerCase().includes(q.toLowerCase())
 
 /* ---------- الشاشات ---------- */
 function render(){
-  document.title=S.name;$('#title').textContent=S.name;
+  $('#title').textContent=S.name;
+  const pg=S.pages.find(p=>p.id===sec);if(!pg)sec='inv';document.title=pg?`${pg.name} | ${S.name}`:S.name;
+  $('#secs').innerHTML=[{id:'inv',name:'الجرد'},...S.pages].map(p=>{const n=p.id==='inv'?0:dueCount(p.id);return `<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="page"':''}>${esc(p.name)}${n?`<span class="n" aria-label="مستحقة: ${n}">${n}</span>`:''}</button>`}).join('')+'<button class="add" data-a="page">+ إضافة صفحة</button>';
+  $('#sub').hidden=!!pg;if(pg){$('#main').innerHTML=vTasks(pg);return}
   document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('#main').innerHTML={count:vCount,moves:vMoves,items:vItems,history:vHistory}[tab]();
 }
@@ -392,6 +413,47 @@ function vHistory(){
 }
 const HC=['الصنف','الوحدة','التكلفة','أول الفترة','وارد','منصرف','هالك','دفتري','فعلي','الفرق','قيمة الفرق'];
 
+/* ---------- صفحات المهام ---------- */
+const iso=d=>d.toLocaleDateString('en-CA'),dt=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12)};
+const dueCount=id=>S.tasks.filter(t=>t.page===id&&!t.done&&t.due&&t.due<=today()).length;
+/* الموعد القادم بعد اليوم؛ الشهري يحافظ على يومه الأصلي */
+function nextDue(t){
+  const now=today(),start=t.due||now,d=dt(start);let k=0,x=start;
+  do{k++;const c=new Date(d);
+    if(t.rep==='day')c.setDate(d.getDate()+k);else if(t.rep==='week')c.setDate(d.getDate()+7*k);
+    else{c.setDate(1);c.setMonth(d.getMonth()+k);c.setDate(Math.min(t.day||d.getDate(),new Date(c.getFullYear(),c.getMonth()+1,0).getDate()))}
+    x=iso(c)}while(x<=now);
+  return x;
+}
+const day=s=>dt(s).toLocaleDateString('ar-EG-u-nu-latn-ca-gregory',{weekday:'long',day:'numeric',month:'long',...(s.slice(0,4)!==today().slice(0,4)?{year:'numeric'}:{})});
+function taskLi(t){
+  const sub=[t.due&&!t.done?`<span class="${t.due<today()?'low':''}">${esc(day(t.due))}</span>`:'',t.rep&&!t.done?esc(REP[t.rep]):'',t.last&&!t.done?`آخر إنجاز ${esc(day(t.last))}`:'',t.done?`تمت ${esc(day(t.done))}`:''].filter(Boolean).join('، ');
+  return `<li class="${t.done?'done':''}"><label class="tick"><input type="checkbox" data-tick="${t.id}" ${t.done?'checked':''} aria-label="${t.done?'إعادة':'إنجاز'}: ${esc(t.what)}"></label><div><div class="t">${esc(t.what)}</div>${sub?`<div class="sub">${sub}</div>`:''}${t.note?`<div class="sub">${esc(t.note)}</div>`:''}</div><button class="link" data-a="task" data-id="${t.id}" aria-label="تعديل ${esc(t.what)}">تعديل</button></li>`;
+}
+const repOpts=v=>Object.entries(REP).map(([k,x])=>`<option value="${k}" ${k===v?'selected':''}>${x}</option>`).join('');
+function vTasks(pg){
+  const all=S.tasks.filter(t=>t.page===pg.id),now=today(),open=all.filter(t=>!t.done).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||a.at-b.at),fin=all.filter(t=>t.done).sort((a,b)=>b.done.localeCompare(a.done)||b.at-a.at);
+  const g=(name,l,c='')=>l.length?`<h3 class="gh ${c}">${name}</h3><ul class="tasks">${l.map(taskLi).join('')}</ul>`:'';
+  return `<div class="ph"><h2>${esc(pg.name)}</h2><button class="link" data-a="page" data-id="${esc(pg.id)}">تعديل الصفحة</button></div>
+  <form class="form" id="taskForm" style="margin-top:.5rem" novalidate>
+    <label class="f" style="grid-column:1/-1">المهمة<input name="what" maxlength="150" autocomplete="off"></label>
+    <label class="f">الموعد (اختياري)<input type="date" name="due"></label>
+    <label class="f">التكرار<select name="rep">${repOpts('')}</select></label>
+    <label class="f">ملاحظة (اختياري)<input name="note" maxlength="300" autocomplete="off"></label>
+    <button class="btn main">إضافة المهمة</button></form>
+  ${open.length?g('متأخرة',open.filter(t=>t.due&&t.due<now),'late')+g('اليوم',open.filter(t=>t.due===now))+g('قادمة',open.filter(t=>t.due>now))+g('بدون موعد',open.filter(t=>!t.due)):`<p class="note">${fin.length?'أنجزت كل المهام في هذه الصفحة.':'لا توجد مهام هنا بعد. اكتب أول مهمة، وحدد لها موعدًا أو تكرارًا إذا أردت.'}</p>`}
+  ${fin.length?`<details class="fin"><summary>مهام منجزة (${N(fin.length)})</summary><ul class="tasks">${fin.map(taskLi).join('')}</ul><div class="bar"><button class="link bad" data-a="clearfin" data-id="${esc(pg.id)}">حذف المهام المنجزة</button></div></details>`:''}`;
+}
+function goSec(id){sec=id;q='';try{history.replaceState(null,'',id==='inv'?location.pathname+location.search:'#'+encodeURIComponent(id))}catch(e){}render()}
+function tick(id){
+  const t=S.tasks.find(x=>x.id===id);if(!t)return;const old={...t};
+  const back=()=>{const x=S.tasks.find(y=>y.id===id);if(x){Object.assign(x,old);save();render()}};
+  if(t.done){t.done='';toast('عادت المهمة إلى القائمة')}
+  else if(t.rep){t.last=today();t.due=nextDue(t);toast(`تمت. الموعد القادم: ${day(t.due)}`,back)}
+  else{t.done=today();toast('أُنجزت المهمة',back)}
+  save();render();
+}
+
 /* ---------- النوافذ ---------- */
 const D=$('#dlg');
 function open(html){D.innerHTML=html;D.showModal()}
@@ -415,6 +477,11 @@ function dPaste(){open(`<form id="pasteForm"><h2 id="dlgT">لصق الأصناف
 function dClose(){const t=totals(),left=t.n-t.done;
   open(`<form id="closeForm"><h2 id="dlgT">إقفال الجرد</h2><p>${left?`لم يُعد ${N(left)} من الأصناف، وسيُرحَّل رصيدها الدفتري كما هو. `:''}العدد الفعلي يصبح رصيد أول الفترة الجديدة، وتنتقل الحركات إلى السجل.</p>
   <div class="grid2" style="margin-top:.75rem"><label class="f">تاريخ الجرد<input type="date" name="date" value="${today()}"></label><label class="f">القائم بالجرد<input name="by" maxlength="60" value="${esc(S.history[0]?.by||'')}"></label><label class="f all">ملاحظة (اختياري)<input name="note" maxlength="200"></label></div>${actions('إقفال الجرد')}</form>`)}
+function dPage(id){const p=S.pages.find(x=>x.id===id);
+  open(`<form id="pageForm" data-id="${esc(id||'')}" novalidate><h2 id="dlgT">${p?'تعديل الصفحة':'إضافة صفحة'}</h2><label class="f">اسم الصفحة<input name="name" maxlength="30" value="${esc(p?p.name:'')}" placeholder="المشتريات، الصيانة، الموظفون"></label>${actions(p?'حفظ الاسم':'إضافة الصفحة',p?`<button type="button" class="link bad" data-a="delpage" data-id="${esc(id)}">حذف الصفحة</button>`:'')}</form>`)}
+function dTask(id){const t=S.tasks.find(x=>x.id===id);
+  open(`<form id="taskEdit" data-id="${id}" novalidate><h2 id="dlgT">تعديل المهمة</h2><div class="grid2"><label class="f all">المهمة<input name="what" maxlength="150" value="${esc(t.what)}"></label><label class="f">الموعد<input type="date" name="due" value="${esc(t.due)}"></label><label class="f">التكرار<select name="rep">${repOpts(t.rep)}</select></label>
+   <label class="f all">الصفحة<select name="page">${S.pages.map(p=>`<option value="${esc(p.id)}" ${p.id===t.page?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label class="f all">ملاحظة<input name="note" maxlength="300" value="${esc(t.note)}"></label></div>${actions('حفظ التعديل',`<button type="button" class="link bad" data-a="deltask" data-id="${id}">حذف المهمة</button>`)}</form>`)}
 function dSettings(){open(`<form id="setForm"><h2 id="dlgT">الإعدادات والنسخ</h2><div class="grid2"><label class="f">اسم الموقع<input name="name" value="${esc(S.name)}" maxlength="50"></label><label class="f">العملة<input name="cur" value="${esc(S.cur)}" maxlength="8"></label></div>${actions('حفظ الإعدادات')}</form>
   ${C?`<hr><h2>الحساب</h2><p class="note">أنت مسجّل باسم ${N(esc(userOf(C.user.email)))}</p>
   <form id="passForm" novalidate><input type="text" autocomplete="username" value="${esc(userOf(C.user.email))}" hidden><div class="grid2"><label class="f all">كلمة السر الحالية<input type="password" name="old" autocomplete="current-password" dir="ltr"></label><label class="f">كلمة السر الجديدة<input type="password" name="p1" autocomplete="new-password" dir="ltr"></label><label class="f">تأكيد الجديدة<input type="password" name="p2" autocomplete="new-password" dir="ltr"></label></div>
@@ -430,9 +497,16 @@ function setCount(id,v){if(v===null)delete S.counts[id];else S.counts[id]=v;save
 
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.sec){goSec(b.dataset.sec);return}
   if(b.dataset.tab){tab=b.dataset.tab;q='';render();return}
   const a=b.dataset.a,id=b.dataset.id;if(!a)return;
   if(a==='x')D.close();
+  else if(a==='undotoast'){const f=undoFn;$('#toast').hidden=true;f&&f()}
+  else if(a==='page')dPage(id);
+  else if(a==='task')dTask(id);
+  else if(a==='deltask'){const t=S.tasks.find(x=>x.id===id);S.tasks=S.tasks.filter(x=>x.id!==id);D.close();save();render();toast('حُذفت المهمة',()=>{S.tasks.push(t);save();render()})}
+  else if(a==='delpage'){const p=S.pages.find(x=>x.id===id),n=S.tasks.filter(t=>t.page===id).length;D.close();ask('حذف الصفحة',`ستُحذف صفحة ${esc(p.name)}${n?` ومعها ${N(n)} من المهام`:''}. بيانات الجرد لا تتأثر.`,'حذف الصفحة',()=>{S.pages=S.pages.filter(x=>x.id!==id);S.tasks=S.tasks.filter(t=>t.page!==id);save();goSec('inv');toast('حُذفت الصفحة')})}
+  else if(a==='clearfin')ask('حذف المهام المنجزة','ستُحذف كل المهام المنجزة في هذه الصفحة. لا يمكن استرجاعها.','حذف المهام المنجزة',()=>{S.tasks=S.tasks.filter(t=>!(t.page===id&&t.done));save();render();toast('حُذفت المهام المنجزة')});
   else if(a==='reload')location.reload();
   else if(a==='uploadold'){const o=C.asking;first(o,true)}
   else if(a==='startnew')first(blank());
@@ -465,7 +539,8 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;
-  if(t.matches('[data-show]'))$('[name=pass]').type=t.checked?'text':'password';
+  if(t.matches('[data-tick]'))tick(t.dataset.tick);
+  else if(t.matches('[data-show]'))$('[name=pass]').type=t.checked?'text':'password';
   else if(t.matches('[data-blind]')){S.blind=t.checked;save();render()}
   else if(t.matches('[data-count]')&&t.getAttribute('aria-invalid')){t.value=S.counts[t.closest('.row').dataset.id]??'';t.removeAttribute('aria-invalid');toast('اكتب رقمًا صفرًا أو أكبر')}
   else if(t.id==='file'){const f=t.files[0];t.value='';if(!f)return;f.text().then(x=>{let d;try{d=JSON.parse(x)}catch(_){}
@@ -503,6 +578,15 @@ document.addEventListener('submit',e=>{
     if(S.history[0])delete S.history[0].before;
     S.history.unshift({id:uid(),at:Date.now(),date:v.date,by:v.by.trim(),note:v.note.trim(),cur:S.cur,t,rows,moves:before.moves,before});
     S.moves=[];S.counts={};save();D.close();tab='history';render();toast('أُقفل الجرد. نزّل نسخة احتياطية من الإعدادات.');
+  }else if(f.id==='taskForm'||f.id==='taskEdit'){
+    const what=v.what.trim();if(!what)return err('اكتب المهمة.');
+    const due=v.due||(v.rep?today():''),d={what,due,rep:v.rep,note:v.note.trim(),day:due?dt(due).getDate():0};
+    if(f.id==='taskEdit'){const t=S.tasks.find(x=>x.id===f.dataset.id);if(due===t.due&&t.day)d.day=t.day;Object.assign(t,d,{page:v.page});save();D.close();render();toast('حُفظ التعديل')}
+    else{S.tasks.push({id:uid(),at:Date.now(),page:sec,...d,done:'',last:''});save();render();toast('أضيفت المهمة');$('#taskForm').elements.what.focus()}
+  }else if(f.id==='pageForm'){
+    const name=v.name.trim(),id=f.dataset.id;if(!name)return err('اكتب اسم الصفحة.');if(name==='الجرد'||S.pages.some(p=>p.name===name&&p.id!==id))return err('توجد صفحة بهذا الاسم.');
+    D.close();if(id){S.pages.find(p=>p.id===id).name=name;save();render();toast('حُفظ الاسم')}
+    else{const p={id:uid(),name,n:Math.max(0,...S.pages.map(x=>x.n||0))+1};S.pages.push(p);save();goSec(p.id);toast('أضيفت الصفحة')}
   }else if(f.id==='loginForm'){
     if(!v.user.trim()||!v.pass)return err('اكتب اسم المستخدم وكلمة السر.');
     const b=$('.btn.main',f);b.disabled=true;err('');C.U.signInWithEmailAndPassword(C.auth,mailOf(v.user),v.pass).catch(x=>{b.disabled=false;err(authErr(x))});
