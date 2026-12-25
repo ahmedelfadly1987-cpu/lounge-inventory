@@ -269,6 +269,7 @@ function applyMain(d){
 }
 function onHist(q){
   C.hMeta=q.metadata;syncLabel();
+  if(!C.ready&&!q.docs.length&&q.metadata.fromCache){clearTimeout(C.hw);C.hw=setTimeout(()=>{if(!C.gotHist){C.gotHist=true;start()}},4000);return}
   const h=q.docs.map(x=>JSON.parse(x.data().json)).sort((a,b)=>b.at-a.at),f=Object.fromEntries(h.map(x=>[x.id,st(x)]));
   const diff=st(f)!==st(flat(S).history);S.history=h;C.base.history=f;C.gotHist=true;
   if(!C.ready)start();else if(diff)refresh();
@@ -327,6 +328,9 @@ function totals(){
     if(c.actual!==null){t.done++;if(c.val<0)t.short+=c.val;else t.over+=c.val}}
   t.net=t.short+t.over;return t;
 }
+/* الجرد الأولي: أول جرد قبل أي إقفال، عدّ فقط دون دفتري أو فروقات */
+const isFirst=()=>!S.history.length;
+const noBook=()=>S.blind||isFirst();
 function groups(list){const g=new Map();for(const it of list){const k=it.cat||'بدون قسم';if(!g.has(k))g.set(k,[]);g.get(k).push(it)}return g}
 const match=it=>!q||(it.name+' '+it.cat).toLowerCase().includes(q.toLowerCase());
 
@@ -344,38 +348,39 @@ const emptyItems=()=>`<div class="empty"><h2>أضف أصناف اللاونج أ
 
 function tallyHTML(){
   const t=totals();
-  const ticks=S.items.map(it=>{const c=calc(it);const k=c.actual===null?'':S.blind?'ok':kind(c.diff);return `<i class="${k}" title="${esc(it.name)}"></i>`}).join('');
-  return `<div class="say"><b>تم عدّ ${N(t.done)} من ${N(t.n)}</b>${S.history[0]?`<span class="sub">آخر إقفال: ${N(esc(S.history[0].date))}</span>`:''}</div>
+  const ticks=S.items.map(it=>{const c=calc(it);const k=c.actual===null?'':noBook()?'ok':kind(c.diff);return `<i class="${k}" title="${esc(it.name)}"></i>`}).join('');
+  return `<div class="say"><b>${isFirst()?'الجرد الأولي: ':''}تم عدّ ${N(t.done)} من ${N(t.n)}</b>${S.history[0]?`<span class="sub">آخر إقفال: ${N(esc(S.history[0].date))}</span>`:''}</div>
   <div class="ticks" aria-hidden="true">${ticks}</div>
-  <div class="key"><span style="--c:var(--line)">لم يُعد</span>${S.blind?'<span style="--c:var(--brand)">تم العد</span>':'<span style="--c:var(--brand)">مطابق</span><span style="--c:var(--short)">عجز</span><span style="--c:var(--over)">زيادة</span>'}</div>`;
+  <div class="key"><span style="--c:var(--line)">لم يُعد</span>${noBook()?'<span style="--c:var(--brand)">تم العد</span>':'<span style="--c:var(--brand)">مطابق</span><span style="--c:var(--short)">عجز</span><span style="--c:var(--over)">زيادة</span>'}</div>`;
 }
 function closeHTML(){
   const t=totals();
-  const d=S.blind?`<div><dt>الأصناف المتبقية</dt><dd>${N(t.n-t.done)}</dd></div>`:
+  const left=`<div><dt>الأصناف المتبقية</dt><dd>${N(t.n-t.done)}</dd></div>`;
+  const d=isFirst()?left+`<div><dt>قيمة المخزون</dt><dd>${M(t.stock)}</dd></div>`:S.blind?left:
    `<div><dt>قيمة العجز</dt><dd class="${t.short<0?'short':''}">${M(t.short)}</dd></div><div><dt>قيمة الزيادة</dt><dd class="${t.over>0?'over':''}">${N(sg(t.over,fm))} ${esc(S.cur)}</dd></div>
     <div><dt>صافي الفرق</dt><dd>${N(sg(t.net,fm))} ${esc(S.cur)}</dd></div><div><dt>قيمة المخزون</dt><dd>${M(t.stock)}</dd></div>`;
-  return `<dl>${d}</dl><button class="btn main" data-a="close" ${t.done?'':'disabled'}>إقفال الجرد</button>`;
+  return `<dl>${d}</dl><button class="btn main" data-a="close" ${t.done?'':'disabled'}>${isFirst()?'إقفال الجرد الأولي':'إقفال الجرد'}</button>`;
 }
 function cells(it){
-  const c=calc(it);if(S.blind)return '';
+  const c=calc(it);if(noBook())return '';
   const d=c.diff===null?'':c.diff===0?'<span class="ok">مطابق</span>':`<span class="${kind(c.diff)}">${c.diff<0?'عجز':'زيادة'} ${N(fq(Math.abs(c.diff)))}</span>`;
   return {d,v:c.diff?`<span class="${kind(c.diff)}">${N(sg(c.val,fm))}</span>`:''};
 }
 function vCount(){
   if(!S.items.length)return emptyItems();
-  const list=S.items.filter(match);let h='';
+  const list=S.items.filter(match),nb=noBook(),first=isFirst();let h='';
   for(const [k,its] of groups(list)){
     h+=`<h2 class="cat">${esc(k)}</h2>`;
     for(const it of its){const c=calc(it),x=cells(it);
       h+=`<div class="row" data-id="${it.id}"><div class="who"><div class="name">${esc(it.name)}</div><div class="sub">${esc(it.unit)}</div></div>
-      ${S.blind?'':`<div class="c b"><span class="lab">دفتري: </span>${N(fq(c.book))}${it.min&&c.book<=it.min?'<div class="low">وصل حد الطلب</div>':''}</div>`}
+      ${nb?'':`<div class="c b"><span class="lab">دفتري: </span>${N(fq(c.book))}${it.min&&c.book<=it.min?'<div class="low">وصل حد الطلب</div>':''}</div>`}
       <div class="step"><button data-a="plus" aria-label="زيادة ${esc(it.name)}">+</button><input data-count inputmode="decimal" autocomplete="off" value="${c.actual??''}" placeholder="–" aria-label="العدد الفعلي: ${esc(it.name)}"><button data-a="minus" aria-label="إنقاص ${esc(it.name)}">−</button></div>
-      ${S.blind?'':`<div class="c d">${x.d}</div><div class="c v">${x.v}</div>`}</div>`}
+      ${nb?'':`<div class="c d">${x.d}</div><div class="c v">${x.v}</div>`}</div>`}
   }
-  return `<section class="tally" id="tally">${tallyHTML()}</section>
+  return `${first?'<p class="note" style="margin-top:1.25rem">اكتب العدد الموجود فعليًا لكل صنف. بعد الإقفال يصبح هذا العدد هو الرصيد الدفتري الذي يبدأ منه الجرد القادم.</p>':''}<section class="tally" id="tally">${tallyHTML()}</section>
   <div class="bar"><input class="grow" type="search" data-q placeholder="ابحث عن صنف أو قسم" aria-label="بحث" value="${esc(q)}">
-    <label class="check"><input type="checkbox" data-blind ${S.blind?'checked':''}> إخفاء الرصيد الدفتري أثناء العد</label></div>
-  <div class="sheet ${S.blind?'blind':''}"><div class="row head"><div>الصنف</div>${S.blind?'':'<div>الرصيد الدفتري</div>'}<div>العدد الفعلي</div>${S.blind?'':`<div>الفرق</div><div>قيمة الفرق (${esc(S.cur)})</div>`}</div>
+    ${first?'':`<label class="check"><input type="checkbox" data-blind ${S.blind?'checked':''}> إخفاء الرصيد الدفتري أثناء العد</label>`}</div>
+  <div class="sheet ${nb?'blind':''}"><div class="row head"><div>الصنف</div>${nb?'':'<div>الرصيد الدفتري</div>'}<div>العدد الفعلي</div>${nb?'':`<div>الفرق</div><div>قيمة الفرق (${esc(S.cur)})</div>`}</div>
   ${h||'<p class="row">لا يوجد صنف بهذا الاسم.</p>'}</div>
   <section class="close" id="close">${closeHTML()}</section>`;
 }
@@ -393,6 +398,7 @@ function vMoves(){
     <label class="f">التاريخ<input name="date" type="date" value="${last.date||today()}"></label>
     <label class="f">ملاحظة (اختياري)<input name="note" maxlength="120" placeholder="رقم فاتورة، سبب الهالك"></label>
     <button class="btn main">تسجيل الحركة</button></form>
+  ${isFirst()?'<p class="note" style="margin-bottom:1rem">أقفل الجرد الأولي قبل تسجيل الحركة. أي حركة تسجلها الآن تُعتبر داخلة في العدد، ولا تُحسب في الجرد القادم.</p>':''}
   <h2>حركات الفترة الحالية</h2>
   ${rows?`<div class="bar"><button class="btn" data-a="csvmoves">تنزيل Excel (CSV)</button></div><div class="scroll"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>الصنف</th><th>الكمية</th><th>القيمة (${esc(S.cur)})</th><th>ملاحظة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="note">لا توجد حركات منذ آخر إقفال. سجّل المشتريات كوارد، والمبيعات والاستهلاك كمنصرف، والتالف كهالك.</p>'}`;
 }
@@ -405,12 +411,13 @@ function vItems(){
 }
 function vHistory(){
   if(!S.history.length)return `<div class="empty"><h2>لا يوجد جرد مقفل بعد</h2><p>بعد إقفال أول جرد يظهر هنا تقريره كاملًا مع العجز والزيادة، ويمكنك تنزيله أو طباعته.</p><div class="bar"><button class="btn main" data-tab="count">ابدأ العد</button></div></div>`;
-  return `<div style="height:.5rem"></div>`+S.history.map((h,i)=>`<details class="h" ${i===0?'open':''}><summary><b>${N(esc(h.date))}</b><span>${esc(h.by||'')}</span><span>صافي الفرق: <span class="${kind(h.t.net)}">${N(sg(h.t.net,fm))} ${esc(h.cur)}</span></span><span>المخزون: ${N(fm(h.t.stock))} ${esc(h.cur)}</span></summary>
+  return `<div style="height:.5rem"></div>`+S.history.map((h,i)=>`<details class="h" ${i===0?'open':''}><summary><b>${N(esc(h.date))}</b><span>${esc(h.by||'')}</span>${h.first?'<span>الجرد الأولي</span>':`<span>صافي الفرق: <span class="${kind(h.t.net)}">${N(sg(h.t.net,fm))} ${esc(h.cur)}</span></span>`}<span>المخزون: ${N(fm(h.t.stock))} ${esc(h.cur)}</span></summary>
    <div class="in">${h.note?`<p class="note">${esc(h.note)}</p>`:''}
    <div class="bar"><button class="btn" data-a="csvhist" data-id="${h.id}">تنزيل Excel (CSV)</button><button class="btn" data-a="print">طباعة</button>${i===0&&h.before?`<button class="link bad" data-a="undo">التراجع عن هذا الإقفال</button>`:''}</div>
-   <div class="scroll"><table><thead><tr>${HC.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${h.rows.map(r=>`<tr><td class="w">${esc(r.name)}</td><td>${esc(r.unit)}</td><td>${N(fm(r.cost))}</td><td>${N(fq(r.open))}</td><td>${N(fq(r.in))}</td><td>${N(fq(r.out))}</td><td>${N(fq(r.waste))}</td><td>${N(fq(r.book))}</td><td>${r.actual===null?'لم يُعد':N(fq(r.actual))}</td><td class="${r.diff?kind(r.diff):''}">${r.diff===null?'':N(sg(r.diff,fq))}</td><td class="${r.diff?kind(r.diff):''}">${r.val===null?'':N(sg(r.val,fm))}</td></tr>`).join('')}</tbody></table></div>
-   <div class="bar sub"><span>العجز: ${N(fm(h.t.short))}</span><span>الزيادة: ${N(sg(h.t.over,fm))}</span><span>الهالك: ${N(fm(h.t.waste))}</span></div></div></details>`).join('');
+   ${h.first?`<div class="scroll"><table><thead><tr>${HF.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${h.rows.map(r=>`<tr><td class="w">${esc(r.name)}</td><td>${esc(r.unit)}</td><td>${N(fm(r.cost))}</td><td>${N(fq(r.bal))}${r.actual===null?' <span class="low">لم يُعد</span>':''}</td><td>${N(fm(r.bal*r.cost))}</td></tr>`).join('')}</tbody></table></div></div></details>`:`<div class="scroll"><table><thead><tr>${HC.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${h.rows.map(r=>`<tr><td class="w">${esc(r.name)}</td><td>${esc(r.unit)}</td><td>${N(fm(r.cost))}</td><td>${N(fq(r.open))}</td><td>${N(fq(r.in))}</td><td>${N(fq(r.out))}</td><td>${N(fq(r.waste))}</td><td>${N(fq(r.book))}</td><td>${r.actual===null?'لم يُعد':N(fq(r.actual))}</td><td class="${r.diff?kind(r.diff):''}">${r.diff===null?'':N(sg(r.diff,fq))}</td><td class="${r.diff?kind(r.diff):''}">${r.val===null?'':N(sg(r.val,fm))}</td></tr>`).join('')}</tbody></table></div>
+   <div class="bar sub"><span>العجز: ${N(fm(h.t.short))}</span><span>الزيادة: ${N(sg(h.t.over,fm))}</span><span>الهالك: ${N(fm(h.t.waste))}</span></div></div></details>`}`).join('');
 }
+const HF=['الصنف','الوحدة','التكلفة','الرصيد','القيمة'];
 const HC=['الصنف','الوحدة','التكلفة','أول الفترة','وارد','منصرف','هالك','دفتري','فعلي','الفرق','قيمة الفرق'];
 
 /* ---------- صفحات المهام ---------- */
@@ -474,9 +481,9 @@ function dItem(id){
 }
 function dPaste(){open(`<form id="pasteForm"><h2 id="dlgT">لصق الأصناف من Excel</h2><p class="note">انسخ الأعمدة بهذا الترتيب: الصنف، القسم، الوحدة، التكلفة، حد الطلب، الرصيد. الصنف فقط مطلوب، والصنف الموجود بنفس الاسم تُحدَّث بياناته.</p>
   <label class="f" style="margin-top:.75rem">الأصناف<textarea name="t" rows="8" placeholder="معسل تفاحتين&#9;معسل&#9;علبة&#9;…"></textarea></label>${actions('إضافة الأصناف')}</form>`)}
-function dClose(){const t=totals(),left=t.n-t.done;
-  open(`<form id="closeForm"><h2 id="dlgT">إقفال الجرد</h2><p>${left?`لم يُعد ${N(left)} من الأصناف، وسيُرحَّل رصيدها الدفتري كما هو. `:''}العدد الفعلي يصبح رصيد أول الفترة الجديدة، وتنتقل الحركات إلى السجل.</p>
-  <div class="grid2" style="margin-top:.75rem"><label class="f">تاريخ الجرد<input type="date" name="date" value="${today()}"></label><label class="f">القائم بالجرد<input name="by" maxlength="60" value="${esc(S.history[0]?.by||'')}"></label><label class="f all">ملاحظة (اختياري)<input name="note" maxlength="200"></label></div>${actions('إقفال الجرد')}</form>`)}
+function dClose(){const t=totals(),left=t.n-t.done,first=isFirst();
+  open(`<form id="closeForm"><h2 id="dlgT">${first?'إقفال الجرد الأولي':'إقفال الجرد'}</h2><p>${left?(first?`لم يُعد ${N(left)} من الأصناف، وسيبدأ كل منها برصيده المكتوب في صفحة الأصناف، أو بصفر إذا لم تكتب له رصيدًا. `:`لم يُعد ${N(left)} من الأصناف، وسيُرحَّل رصيدها الدفتري كما هو. `):''}${first?'العدد الفعلي يصبح الرصيد الدفتري للجرد القادم، ولا تُحسب فروقات في هذا الجرد.':'العدد الفعلي يصبح رصيد أول الفترة الجديدة، وتنتقل الحركات إلى السجل.'}</p>
+  <div class="grid2" style="margin-top:.75rem"><label class="f">تاريخ الجرد<input type="date" name="date" value="${today()}"></label><label class="f">القائم بالجرد<input name="by" maxlength="60" value="${esc(S.history[0]?.by||'')}"></label><label class="f all">ملاحظة (اختياري)<input name="note" maxlength="200"></label></div>${actions(first?'إقفال الجرد الأولي':'إقفال الجرد')}</form>`)}
 function dPage(id){const p=S.pages.find(x=>x.id===id);
   open(`<form id="pageForm" data-id="${esc(id||'')}" novalidate><h2 id="dlgT">${p?'تعديل الصفحة':'إضافة صفحة'}</h2><label class="f">اسم الصفحة<input name="name" maxlength="30" value="${esc(p?p.name:'')}" placeholder="المشتريات، الصيانة، الموظفون"></label>${actions(p?'حفظ الاسم':'إضافة الصفحة',p?`<button type="button" class="link bad" data-a="delpage" data-id="${esc(id)}">حذف الصفحة</button>`:'')}</form>`)}
 function dTask(id){const t=S.tasks.find(x=>x.id===id);
@@ -492,7 +499,7 @@ function dSettings(){open(`<form id="setForm"><h2 id="dlgT">الإعدادات �
 /* ---------- الأحداث ---------- */
 function setCount(id,v){if(v===null)delete S.counts[id];else S.counts[id]=v;save();
   const row=$(`.row[data-id="${id}"]`),it=S.items.find(i=>i.id===id);
-  if(row&&!S.blind){const x=cells(it);$('.d',row).innerHTML=x.d;$('.v',row).innerHTML=x.v}
+  if(row&&!noBook()){const x=cells(it);$('.d',row).innerHTML=x.d;$('.v',row).innerHTML=x.v}
   $('#tally').innerHTML=tallyHTML();$('#close').innerHTML=closeHTML()}
 
 document.addEventListener('click',e=>{
@@ -523,7 +530,7 @@ document.addEventListener('click',e=>{
   else if(a==='delmove'){const m=S.moves.find(x=>x.id===id),it=S.items.find(i=>i.id===m.item);ask('حذف الحركة',`${TYPES[m.type]} ${N(fq(m.qty))} ${esc(it.unit)} من ${esc(it.name)}. لا يمكن استرجاعها.`,'حذف الحركة',()=>{S.moves=S.moves.filter(x=>x.id!==id);save();render();toast('حُذفت الحركة')})}
   else if(a==='delitem'){const it=S.items.find(i=>i.id===id);D.close();ask('حذف الصنف',`سيُحذف ${esc(it.name)} مع حركاته في الفترة الحالية. التقارير المقفلة لا تتأثر.`,'حذف الصنف',()=>{S.items=S.items.filter(i=>i.id!==id);S.moves=S.moves.filter(m=>m.item!==id);delete S.counts[id];save();render();toast('حُذف الصنف')})}
   else if(a==='csvmoves'){const by=new Map(S.items.map(i=>[i.id,i]));download(`حركات-${today()}.csv`,csv([['التاريخ','النوع','الصنف','الوحدة','الكمية','التكلفة','القيمة','ملاحظة'],...S.moves.map(m=>{const i=by.get(m.item);return [m.date,TYPES[m.type],i.name,i.unit,m.qty,i.cost,Number((m.qty*i.cost).toFixed(2)),m.note]})]),'text/csv;charset=utf-8')}
-  else if(a==='csvhist'){const h=S.history.find(x=>x.id===id);download(`جرد-${h.date}.csv`,csv([['القسم',...HC],...h.rows.map(r=>[r.cat,r.name,r.unit,r.cost,r.open,r.in,r.out,r.waste,r.book,r.actual===null?'لم يُعد':r.actual,r.diff??'',r.val===null?'':Number(r.val.toFixed(2))])]),'text/csv;charset=utf-8')}
+  else if(a==='csvhist'){const h=S.history.find(x=>x.id===id);if(h.first)return download(`جرد-أولي-${h.date}.csv`,csv([['القسم',...HF,'ملاحظة'],...h.rows.map(r=>[r.cat,r.name,r.unit,r.cost,r.bal,Number((r.bal*r.cost).toFixed(2)),r.actual===null?'لم يُعد':''])]),'text/csv;charset=utf-8');download(`جرد-${h.date}.csv`,csv([['القسم',...HC],...h.rows.map(r=>[r.cat,r.name,r.unit,r.cost,r.open,r.in,r.out,r.waste,r.book,r.actual===null?'لم يُعد':r.actual,r.diff??'',r.val===null?'':Number(r.val.toFixed(2))])]),'text/csv;charset=utf-8')}
   else if(a==='print')window.print();
   else if(a==='undo')ask('التراجع عن الإقفال','يعود الجرد مفتوحًا بأعداده وحركاته، ويُحذف تقريره من السجل. أي أعداد أدخلتها بعد الإقفال ستُستبدل.','التراجع عن الإقفال',()=>{const h=S.history.shift(),ids=new Set(S.items.map(i=>i.id));
     for(const it of S.items)if(it.id in h.before.open)it.open=h.before.open[it.id];
@@ -571,13 +578,14 @@ document.addEventListener('submit',e=>{
     save();D.close();tab='items';render();toast(`أضيف ${add}، وحُدّث ${upd}`);
   }else if(f.id==='closeForm'){
     if(!v.date)return err('اختر تاريخ الجرد.');
-    const rows=[],t=totals(),before={open:{},moves:S.moves,counts:S.counts};
-    for(const [k,its] of groups(S.items))for(const it of its){const c=calc(it);rows.push({name:it.name,cat:k,unit:it.unit,cost:it.cost,open:it.open,...c});before.open[it.id]=it.open}
+    const first=isFirst(),rows=[],t=totals(),before={open:{},moves:S.moves,counts:S.counts};
+    for(const [k,its] of groups(S.items))for(const it of its){const c=calc(it);rows.push({name:it.name,cat:k,unit:it.unit,cost:it.cost,open:it.open,...c,...(first?{diff:null,val:null,bal:c.actual??c.book}:{})});before.open[it.id]=it.open}
+    if(first)t.short=t.over=t.net=0;
     for(const it of S.items){const c=calc(it);it.next=c.actual??c.book}
     for(const it of S.items){it.open=it.next;delete it.next}
     if(S.history[0])delete S.history[0].before;
-    S.history.unshift({id:uid(),at:Date.now(),date:v.date,by:v.by.trim(),note:v.note.trim(),cur:S.cur,t,rows,moves:before.moves,before});
-    S.moves=[];S.counts={};save();D.close();tab='history';render();toast('أُقفل الجرد. نزّل نسخة احتياطية من الإعدادات.');
+    S.history.unshift({id:uid(),at:Date.now(),...(first?{first:true}:{}),date:v.date,by:v.by.trim(),note:v.note.trim(),cur:S.cur,t,rows,moves:before.moves,before});
+    S.moves=[];S.counts={};save();D.close();tab='history';render();toast(first?'أُقفل الجرد الأولي. الجرد القادم يبدأ من هذه الأرصدة.':'أُقفل الجرد. نزّل نسخة احتياطية من الإعدادات.');
   }else if(f.id==='taskForm'||f.id==='taskEdit'){
     const what=v.what.trim();if(!what)return err('اكتب المهمة.');
     const due=v.due||(v.rep?today():''),d={what,due,rep:v.rep,note:v.note.trim(),day:due?dt(due).getDate():0};
