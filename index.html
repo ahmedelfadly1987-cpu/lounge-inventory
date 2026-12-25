@@ -84,6 +84,7 @@ svg.i{width:1.2rem;height:1.2rem;fill:none;stroke:currentColor;stroke-width:1.9;
 .secs button{flex:none;background:none;border:1px solid transparent;border-radius:var(--r);padding:.45rem 1.1rem;min-height:2.75rem;font-weight:550}
 .secs button[aria-current]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
 .secs button:not([aria-current]):hover{background:var(--tint)}.secs button.add{color:var(--brand)}
+.secs .br{font-weight:400;font-size:.9rem;color:var(--soft);margin-inline-start:.35rem;padding-inline-start:.5rem;border-inline-start:1px solid var(--line)}.secs [aria-current] .br{color:inherit;border-color:currentColor}
 .secs .n{display:inline-block;min-width:1.5rem;padding:0 .4rem;margin-inline-start:.5rem;border-radius:1rem;background:var(--short-bg);color:var(--short);font-size:.85rem;text-align:center}
 .tasks{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
 .tasks li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.25rem .9rem;align-items:center;padding:.6rem 1rem}
@@ -203,7 +204,7 @@ dialog{box-shadow:0 1.25rem 3rem rgb(8 24 22/.25)}#toast{box-shadow:0 .5rem 1.5r
   .lines thead{display:none}.lines,.lines tbody,.lines tfoot{display:block}.lines tr{display:grid;grid-template-columns:1fr 1fr;gap:.4rem .7rem;padding:.8rem 0;border-top:1px solid var(--line)}
   .lines td{border:0;padding:0;text-align:start}.lines td[data-t]::before{content:attr(data-t);display:block;font-size:.85rem;color:var(--soft)}
   .filt label.f,.filt label.q{flex:1 1 8rem;max-width:none}.filt .btn{flex:1 1 auto}.lines td.wd{grid-column:1/-1}.lines tbody td:first-child{grid-area:1/1}.lines tbody td:last-child{grid-area:1/2;justify-self:end}.lines td input,.lines td.wd input,.lines td.md input{min-width:0}.lines td.lt{padding:.4rem .6rem}.lines tfoot td:empty{display:none}
-  .top{align-items:flex-start}.acts{flex-direction:column}.acts .btn{padding:.35rem .8rem;font-size:.9rem}
+  .top{align-items:flex-start;flex-wrap:wrap}.top>div:first-child{flex:1 0 auto;max-width:100%}.acts{flex-direction:column}.acts .btn{padding:.35rem .8rem;font-size:.9rem}
   .head{display:none}
   .row,.blind .row{grid-template-columns:minmax(0,1fr) minmax(5.5rem,auto) minmax(4.6rem,auto);gap:.5rem .4rem}
   .row>.who{grid-column:1}.row>.step{grid-column:2/-1;grid-row:1;width:10.5rem;justify-self:end}.step input{min-width:0}
@@ -280,7 +281,7 @@ const KEY='lounge-inventory-v1';
 const TYPES={in:'وارد',out:'منصرف',waste:'هالك'};
 const PAGE0=()=>[{id:'tasks',name:'المهام',n:1}];
 const REP={'':'لا تتكرر',day:'كل يوم',week:'كل أسبوع',month:'كل شهر'};
-const blank=()=>({v:1,name:'inventory',cur:'ر.س',blind:false,items:[],moves:[],counts:{},history:[],pages:PAGE0(),tasks:[],main:'جرد اللاونج',inv2:false,buy1:false,orders:[],last:{},cp:{},sups:[]});
+const blank=()=>({v:1,name:'inventory',cur:'ر.س',blind:false,items:[],moves:[],counts:{},history:[],pages:PAGE0(),tasks:[],main:'جرد اللاونج',inv2:false,buy1:false,orders:[],last:{},cp:{},sups:[],sup1:false});
 let sec='inv';try{sec=decodeURIComponent(location.hash.slice(1))||'inv'}catch(e){}
 /* كل فرع له أصنافه وحركته وسجله. الفرع الأول معرّفه inv، والبقية صفحات من نوع inv */
 const invOf=x=>x.inv||'inv';
@@ -297,7 +298,12 @@ function addSecond(){let ch=false;
   if(!S.inv2){S.inv2=ch=true;if(!S.pages.some(p=>p.type==='inv'))S.pages.push({id:'rest',name:'جرد المطعم',n:0,type:'inv'})}
   if(!S.buy1){S.buy1=ch=true;if(!S.pages.some(p=>p.type==='buy')){const old=S.pages.find(p=>!p.type&&/مشتريات/.test(p.name)),used=old&&S.tasks.some(t=>t.page===old.id);
     if(old&&!used)old.type='buy';else S.pages.push({id:'buy',name:old?'طلبات الشراء':'المشتريات',n:Math.max(0,...S.pages.map(x=>x.n||0))+1,type:'buy'})}}
+  if(!S.sup1){S.sup1=ch=true;SUPS0.forEach((name,i)=>{if(!S.sups.some(x=>nk(x.name)===nk(name)))S.sups.push({id:'s'+String(i+1).padStart(2,'0'),name})})}
   if(ch)save()}
+/* الموردون المسجلون من البداية؛ أي مورد جديد يُضاف عند حفظ الطلب */
+const SUPS0=['شركة رؤية انجاز للتجارة','مورد عام','شركة كيف الشيوخ للتجارة','شركة اجواء المزاج للتجارة','باجة','شركة عبدالله سالمين العوبثاني','محل ثمار الياسمين','مؤسسة روز باك للتجارة','بندة','شركة صفاء بردي للتجارة','شركة بسام الغفاري','الحطب','شركة اشراقة ريماس','شركة كدن العالمية','شركة محاسن الشرق','شركة محمود خلف العثمان','شركة عجوة الخليج التجارية','شركة الامداد العصري','شركة الخميس التجارية','شركة الالماس الاخضر'];
+/* مفتاح مقارنة للأسماء: يتجاهل المسافات والهمزات والفرق بين ة/ه وى/ي وشكل الأرقام */
+const nk=x=>String(x??'').replace(/[\u064b-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g,'').toLowerCase();
 let S=blank(),tab='count',q='',canSave=true;
 
 /* ---------- أدوات ---------- */
@@ -334,14 +340,13 @@ function clean(d){if(!valid(d))return null;try{
   const move=m=>({...m,id:id(m.id),at:n0(m.at),type:TYPES[m.type]&&Object.hasOwn(TYPES,m.type)?m.type:bad(),item:id(m.item),qty:n0(m.qty),date:date(m.date),note:str(m.note),...(m.price!=null?{price:n0(m.price)}:{}),...(m.was!=null?{was:n0(m.was)}:{})});
   const file=f=>({id:id(f.id),name:str(f.name),type:str(f.type),size:n0(f.size),parts:n0(f.parts)});
   const items=d.items.map(i=>({...i,id:id(i.id),...inv(i),name:req(i.name),cat:str(i.cat),unit:str(i.unit),cost:n0(i.cost),min:n0(i.min),open:n0(i.open),n:n0(i.n)})),ids=new Set(items.map(i=>i.id));
-  return {...blank(),name:str(d.name)||blank().name,cur:str(d.cur)||blank().cur,main:str(d.main)||blank().main,blind:!!d.blind,inv2:!!d.inv2,buy1:!!d.buy1,items,
+  return {...blank(),name:str(d.name)||blank().name,cur:str(d.cur)||blank().cur,main:str(d.main)||blank().main,blind:!!d.blind,inv2:!!d.inv2,buy1:!!d.buy1,sup1:!!d.sup1,sups:arr(d.sups).map(x=>({id:id(x.id),name:req(x.name)})),items,
     moves:d.moves.map(move).filter(m=>ids.has(m.item)),counts:Object.fromEntries(Object.entries(map(d.counts,n0)).filter(([k])=>ids.has(k))),
     history:d.history.map(h=>({...h,id:id(h.id),...inv(h),at:n0(h.at),date:date(h.date),by:str(h.by),note:str(h.note),cur:str(h.cur),t:h.t&&typeof h.t==='object'?{...h.t,...Object.fromEntries(['n','done','short','over','stock','waste','net'].map(k=>[k,n0(h.t[k])]))}:bad(),
       rows:arr(h.rows).map(r=>({...r,name:str(r.name),cat:str(r.cat),unit:str(r.unit),...Object.fromEntries(['cost','open','in','out','waste','book'].map(k=>[k,n0(r[k])])),actual:nn(r.actual),diff:nn(r.diff),val:nn(r.val),...(h.first?{bal:n0(r.bal??r.actual??r.book)}:{})})),
       ...(h.moves?{moves:arr(h.moves).map(move)}:{}),...(h.before?{before:{open:map(h.before.open,n0),moves:arr(h.before.moves).map(move),counts:map(h.before.counts,n0)}}:{})})),
     pages:d.pages?arr(d.pages).map(p=>({...p,id:id(p.id),name:req(p.name),n:n0(p.n),...(p.type?{type:['inv','buy'].includes(p.type)?p.type:bad()}:{}),...(p.br?{br:arr(p.br).map(b=>({name:str(b.name),inv:b.inv?id(b.inv):''}))}:{})})):PAGE0(),
     tasks:arr(d.tasks).map(t=>({...t,id:id(t.id),page:id(t.page),at:n0(t.at),what:req(t.what),note:str(t.note),due:dd(t.due),done:dd(t.done),last:dd(t.last),rep:Object.hasOwn(REP,str(t.rep))?str(t.rep):bad(),day:n0(t.day)})),
-    sups:arr(d.sups).map(x=>({id:id(x.id),name:req(x.name)})),
     orders:arr(d.orders).map(o=>({...o,id:id(o.id),page:id(o.page),at:n0(o.at),no:str(o.no),date:date(o.date),branch:str(o.branch),def:str(o.def),note:str(o.note),files:arr(o.files).map(file),lines:arr(o.lines).map(l=>({...l,id:id(l.id),name:req(l.name),qty:n0(l.qty),price:n0(l.price),unit:str(l.unit),sup:str(l.sup),done:!!l.done,...(l.tot!=null?{tot:n0(l.tot)}:{}),...(l.av!=null?{av:n0(l.av),avU:str(l.avU)}:{}),...(l.note?{note:str(l.note)}:{})}))}))};
 }catch(e){return null}}
 function load(){let raw=null;damaged=null;try{raw=localStorage.getItem(KEY)}catch(e){}
@@ -357,7 +362,7 @@ const userOf=m=>m.endsWith(MAIL)?m.slice(0,-MAIL.length):m;
 /* JSON بترتيب ثابت للمقارنة */
 const st=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort((a,b)=>a[0]<b[0]?-1:1)):v);
 function flat(s){const by=a=>Object.fromEntries(a.map(({id,...x})=>[id,x]));
-  return {meta:{name:s.name,cur:s.cur,blind:!!s.blind,main:s.main,inv2:!!s.inv2,buy1:!!s.buy1},orders:Object.fromEntries(s.orders.map(o=>[o.id,st(o)])),items:by(s.items),sups:by(s.sups),moves:{},mv:Object.fromEntries(s.moves.map(({id,...x})=>[id,st(x)])),last:{...s.last},cp:{...s.cp},counts:{...s.counts},pages:by(s.pages),tasks:by(s.tasks),history:Object.fromEntries(s.history.map(h=>[h.id,st(h)]))}}
+  return {meta:{name:s.name,cur:s.cur,blind:!!s.blind,main:s.main,inv2:!!s.inv2,buy1:!!s.buy1,sup1:!!s.sup1},sups:by(s.sups),orders:Object.fromEntries(s.orders.map(o=>[o.id,st(o)])),items:by(s.items),moves:{},mv:Object.fromEntries(s.moves.map(({id,...x})=>[id,st(x)])),last:{...s.last},cp:{...s.cp},counts:{...s.counts},pages:by(s.pages),tasks:by(s.tasks),history:Object.fromEntries(s.history.map(h=>[h.id,st(h)]))}}
 function gate(html){$('#hd').hidden=true;document.body.classList.remove('buy');let nm=S.name;if(!C||!C.ready)try{nm=localStorage.getItem('lounge-name')||nm}catch(e){}document.title=nm;$('#main').innerHTML=`<div class="gate"><h1>${esc(nm)}</h1>${html}</div>`}
 const gateMsg=(t,b='')=>gate(`<p>${t}</p>${b}`);
 const reloadBtn='<button class="btn main" data-a="reload">إعادة المحاولة</button>',outBtn='<button class="btn" data-a="logout">تسجيل الخروج</button>';
@@ -403,7 +408,7 @@ function applyMain(d){
   /* الحركات تُحفظ في mv نصًا مضغوط الفهرسة؛ moves هو الشكل القديم ويُنقل عند أول حفظ */
   const mv=Object.entries(d.mv||{}).flatMap(([id,x])=>{try{return [{id,...JSON.parse(x)}]}catch(e){return []}}),seen=new Set(mv.map(m=>m.id)),moves=[...mv,...list(d.moves).filter(m=>!seen.has(m.id))];
   const last={...d.last},cp={...d.cp},counts={...d.counts};
-  const next={...S,last,cp,sups:list(d.sups).filter(x=>x.name),name:d.name||blank().name,cur:d.cur||blank().cur,blind:!!d.blind,main:d.main||blank().main,inv2:!!d.inv2,buy1:!!d.buy1,items,moves:moves.sort((a,b)=>a.at-b.at),counts,pages:d.pages?list(d.pages).sort((a,b)=>(a.n||0)-(b.n||0)):PAGE0(),tasks:list(d.tasks).sort((a,b)=>a.at-b.at)};
+  const next={...S,last,cp,name:d.name||blank().name,cur:d.cur||blank().cur,blind:!!d.blind,main:d.main||blank().main,inv2:!!d.inv2,buy1:!!d.buy1,sup1:!!d.sup1,sups:list(d.sups),items,moves:moves.sort((a,b)=>a.at-b.at),counts,pages:d.pages?list(d.pages).sort((a,b)=>(a.n||0)-(b.n||0)):PAGE0(),tasks:list(d.tasks).sort((a,b)=>a.at-b.at)};
   const f=flat(next);if(!d.pages)f.pages={};C.base={...f,moves:{...d.moves},mv:{...d.mv},counts:{...counts},cp:{...cp},history:C.base.history,orders:C.base.orders};
   /* عدّ كُتب بدون اتصال قبل إقفال تم على جهاز آخر: لا يدخل في الفترة الجديدة */
   let lateN=0;for(const i of items)if(i.id in cp&&i.id in counts&&cp[i.id]!==(last[invOf(i)]||'')){delete counts[i.id];delete cp[i.id];lateN++}
@@ -440,7 +445,7 @@ function push(){
   S.history.forEach((h,i)=>{if(!h.at)h.at=(Date.parse(h.date)||0)+(S.history.length-i)});
   const now=flat(S),b=C.base,F=C.F,patch={},batch=F.writeBatch(C.db);let any=false;
   for(const k in now.meta)if(now.meta[k]!==b.meta[k]){patch[k]=now.meta[k];any=true}
-  for(const part of ['items','sups','moves','mv','last','cp','counts','pages','tasks']){const p={};
+  for(const part of ['items','moves','mv','last','cp','counts','pages','tasks','sups']){const p={};
     for(const id in now[part])if(st(now[part][id])!==st(b[part][id]))p[id]=now[part][id];
     for(const id in b[part])if(!(id in now[part]))p[id]=F.deleteField();
     if(Object.keys(p).length){patch[part]=p;any=true}}
@@ -463,7 +468,7 @@ function refresh(){
 }
 async function logout(){C.leaving=true;C.subs.forEach(f=>f());gateMsg('جارٍ تسجيل الخروج…');try{await C.U.signOut(C.auth);await C.F.terminate(C.db);await C.F.clearIndexedDbPersistence(C.db)}catch(e){}location.reload()}
 
-let tt,undoFn=null;function toast(m,undo){const t=$('#toast');t.textContent=m;undoFn=undo||null;if(undo)t.insertAdjacentHTML('beforeend','<button data-a="undotoast">تراجع</button>');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?7000:Math.max(3500,m.length*70))}
+let tt,undoFn=null;function toast(m,undo){const t=$('#toast');t.textContent=m;undoFn=undo||null;if(undo)t.insertAdjacentHTML('beforeend','<button data-a="undotoast">تراجع</button>');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?7000:Math.max(3500,m.length*65))}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function csv(rows){return '\ufeff'+rows.map(r=>r.map(c=>{let s=typeof c==='number'?String(c):String(c??'');if(typeof c!=='number'&&/^[=+\-@\t]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n')}
 
@@ -494,7 +499,7 @@ let shownSec=null;
 function render(){
   $('#title').textContent=S.name;if(C)try{localStorage.setItem('lounge-name',S.name)}catch(e){}
   const pg=S.pages.find(p=>p.id===sec);if(!pg)sec='inv';const isTask=pg&&pg.type!=='inv',isBuy=pg&&pg.type==='buy';document.title=`${nameOf(sec)} | ${S.name}`;
-  $('#secs').innerHTML=[{id:'inv',name:S.main,type:'inv'},...S.pages.filter(p=>p.type==='inv'),...S.pages.filter(p=>p.type!=='inv')].map(p=>{const n=p.type==='inv'?0:dueCount(p.id);return `<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="page"':''}>${esc(p.name)}${n?`<span class="n" aria-label="مستحقة: ${n}">${n}</span>`:''}</button>`}).join('')+'<button class="add" data-a="page">+ إضافة صفحة</button>';
+  $('#secs').innerHTML=[{id:'inv',name:S.main,type:'inv'},...S.pages.filter(p=>p.type==='inv'),...S.pages.filter(p=>p.type!=='inv')].map(p=>{const n=p.type==='inv'?0:dueCount(p.id);return `<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="page"':''}>${esc(p.name)}${p.type==='inv'&&invBranch(p.id)?` <span class="br">${esc(invBranch(p.id))}</span>`:''}${n?`<span class="n" aria-label="مستحقة: ${n}">${n}</span>`:''}</button>`}).join('')+'<button class="add" data-a="page">+ إضافة صفحة</button>';
   if(shownSec!==sec){shownSec=sec;const x=$('#secs'),c=$('[aria-current]',x);if(c){const p=x.getBoundingClientRect(),r=c.getBoundingClientRect();x.scrollLeft+=r.left+r.width/2-p.left-p.width/2}}
   document.body.classList.toggle('buy',!!isBuy);$('#sub').hidden=!!isTask;const ed=$('#subEdit');ed.hidden=!pg;ed.dataset.id=sec;
   if(isTask){$('#main').innerHTML=isBuy?vBuy(pg):vTasks(pg);return}
@@ -639,14 +644,43 @@ const nextNo=pg=>'PR-'+String(Math.max(0,...S.orders.filter(o=>o.page===pg).map(
 function numberOld(pg){const l=S.orders.filter(o=>o.page===pg&&!o.no).sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at);if(!l.length)return;for(const o of l)o.no=nextNo(pg);save()}
 const brOf=pg=>pg.br||[{name:'لاونج لندن',inv:'inv'},{name:'توم الربيع',inv:'rest'}];
 const brNames=pg=>[...new Set([...brOf(pg).map(b=>b.name),...S.orders.filter(o=>o.page===pg.id).map(o=>o.branch)])].filter(Boolean);
+/* اسم الفرع المرتبط بصفحة الجرد، من «تعديل الصفحة والفروع» في المشتريات */
+const invBranch=id=>{const p=S.pages.find(x=>x.type==='buy'),l=(p?brOf(p):[]).filter(b=>b.inv===id&&!nk(nameOf(id)).includes(nk(b.name)));return l.map(b=>b.name).join('، ')};
 const curPage=()=>S.pages.find(p=>p.id===sec);
 const ordT=o=>r2(o.lines.reduce((t,l)=>t+lineT(l),0));
 const bySup=o=>{const g=new Map();for(const l of o.lines){const k=l.sup||'';if(!g.has(k))g.set(k,[]);g.get(k).push(l)}return [...g]};
 const letter=i=>{let x='';i++;while(i>0){i--;x=String.fromCharCode(65+i%26)+x;i=Math.floor(i/26)}return x};
 const supTitle=k=>k?`مشتريات ${k}`:'مشتريات بدون مورد';
+const supNames=()=>[...new Set([...S.sups.map(x=>x.name),...allLines().map(l=>l.sup)])].filter(Boolean).sort((a,b)=>a.localeCompare(b,'ar'));
+/* الاسم المسجل لنفس المورد إن كُتب بإملاء مختلف قليلًا */
+const supFix=n=>{const x=n&&S.sups.find(y=>nk(y.name)===nk(n));return x?x.name:n};
+function addSups(names){let n=0;for(const x of names){const name=x.trim().replace(/\s+/g,' ');if(name&&!S.sups.some(y=>nk(y.name)===nk(name))){S.sups.push({id:uid(),name});n++}}return n}
+const branchInv=(page,branch)=>{const p=S.pages.find(x=>x.id===page),b=p&&brOf(p).find(x=>x.name===branch);return b&&b.inv||''};
+const itemIn=(inv,name)=>{const l=S.items.filter(i=>invOf(i)===inv);return l.find(i=>i.name===name)||l.find(i=>nk(i.name)===nk(name))};
+/* آخر سعر شراء للصنف = سعر أحدث طلب أو وارد. يُحدَّث عند حفظ الطلب إذا اتفق الاسم والوحدة */
+function applyPrices(o,was){
+  const inv=branchInv(o.page,o.branch),rep={inv,up:[],unit:[],miss:[],old:[]};if(!inv)return rep;
+  const same=was&&was.date===o.date&&was.branch===o.branch,W=new Map(same?was.lines.map(l=>[l.id,l]):[]),seen=new Set();
+  for(const l of [...o.lines].reverse()){if(!(l.price>0))continue;
+    const w=W.get(l.id);if(w&&w.price===l.price&&w.name===l.name&&w.unit===l.unit)continue;
+    const it=itemIn(inv,l.name);if(!it){rep.miss.push(l.name);continue}if(seen.has(it.id))continue;seen.add(it.id);
+    if(l.unit&&it.unit&&nk(l.unit)!==nk(it.unit)){rep.unit.push(`${l.name} (${l.unit} / ${it.unit})`);continue}
+    const newer=S.orders.some(x=>x.id!==o.id&&(x.date>o.date||(x.date===o.date&&x.at>o.at))&&branchInv(x.page,x.branch)===inv&&x.lines.some(y=>y.price>0&&nk(y.name)===nk(it.name)&&(!y.unit||nk(y.unit)===nk(it.unit))))||S.moves.some(m=>m.item===it.id&&m.price!=null&&m.date>o.date);
+    if(newer){rep.old.push(l.name);continue}
+    if(it.cost!==l.price){rep.up.push({name:it.name,from:it.cost,to:l.price});it.cost=l.price}}
+  for(const k of ['up','unit','miss','old'])rep[k].reverse();return rep;
+}
+function priceBox(r){if(!r||!(r.up.length||r.unit.length||r.miss.length||r.old.length))return '';const j=l=>l.map(esc).join('، ');
+  return `<div class="box pick" role="status"><div class="bh"><h3>أسعار الأصناف في ${esc(nameOf(r.inv))}</h3><button class="link" data-a="hideprice">إخفاء</button></div><div class="bb">${r.up.length?`<p><b>تحدّث آخر سعر شراء:</b></p><ul class="files">${r.up.map(x=>`<li><span class="fn">${esc(x.name)}</span><span>${N(fm(x.from))} ← <b>${N(fm(x.to))}</b></span></li>`).join('')}</ul>`:'<p>لم يتغير سعر أي صنف.</p>'}
+   ${r.unit.length?`<p class="low" style="margin-top:.6rem">لم تُحدَّث لأن وحدة الطلب تختلف عن وحدة الجرد: ${j(r.unit)}</p>`:''}${r.miss.length?`<p class="sub" style="margin-top:.6rem">غير موجودة بهذا الاسم في الجرد: ${j(r.miss)}</p>`:''}${r.old.length?`<p class="sub" style="margin-top:.6rem">لها شراء أحدث من تاريخ هذا الطلب، فبقي سعرها: ${j(r.old)}</p>`:''}</div></div>`}
+function dSups(note){const l=[...S.sups].sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  showDlg(`<h2 id="dlgT">الموردون (${N(l.length)})</h2><form id="supAdd" novalidate><label class="f">إضافة موردين، كل اسم في سطر<textarea name="t" rows="2"></textarea></label><div class="err" role="alert">${note||''}</div><div class="bar" style="margin-block:0 .5rem"><button class="btn main">إضافة</button><button type="button" class="btn" data-a="x">إغلاق</button></div></form>
+   <ul class="files">${l.map(x=>`<li><span class="fn">${esc(x.name)}</span><button class="link" data-a="supedit" data-id="${esc(x.id)}" aria-label="تعديل ${esc(x.name)}">تعديل</button><button class="link bad" data-a="supdel" data-id="${esc(x.id)}" aria-label="حذف ${esc(x.name)}">حذف</button></li>`).join('')}</ul>`)}
+function dSup(id){const x=S.sups.find(y=>y.id===id),n=S.orders.filter(o=>o.lines.some(l=>l.sup===x.name)||o.def===x.name).length;
+  showDlg(`<form id="supEdit" data-id="${esc(id)}" novalidate><h2 id="dlgT">تعديل اسم المورد</h2><label class="f">الاسم<input name="name" maxlength="60" value="${esc(x.name)}"></label>${n?`<p class="note" style="margin-top:.6rem">يتغير الاسم أيضًا في ${N(n)} من الطلبات السابقة.</p>`:''}${actions('حفظ الاسم')}</form>`)}
 /* آخر بيانات معروفة للصنف: من الطلبات السابقة ثم من أصناف الجرد */
-function known(name){for(const o of [...S.orders].sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at)){const l=o.lines.find(x=>x.name===name);if(l)return {unit:l.unit,price:l.price,sup:l.sup}}
-  const it=S.items.find(i=>i.name===name);return it?{unit:it.unit,price:it.cost||'',sup:''}:null}
+function known(name){for(const o of [...S.orders].sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at)){const l=o.lines.find(x=>x.name===name)||o.lines.find(x=>nk(x.name)===nk(name));if(l)return {unit:l.unit,price:l.price,sup:l.sup}}
+  const it=S.items.find(i=>i.name===name)||S.items.find(i=>nk(i.name)===nk(name));return it?{unit:it.unit,price:it.cost||'',sup:''}:null}
 const dl=(id,l)=>`<datalist id="${id}">${[...new Set(l)].filter(Boolean).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
 const allLines=()=>S.orders.flatMap(o=>o.lines);
 const filtered=pg=>S.orders.filter(o=>o.page===pg.id&&(!FL.from||o.date>=FL.from)&&(!FL.to||o.date<=FL.to)&&(!FL.branch||o.branch===FL.branch)&&(!FL.q||[o.no,ordTitle(o),...o.lines.flatMap(l=>[l.name,l.sup])].join(' ').toLowerCase().includes(FL.q.toLowerCase()))).sort((a,b)=>noN(a)-noN(b)||a.date.localeCompare(b.date)||a.at-b.at);
@@ -666,7 +700,7 @@ const filtHTML=pg=>`<div class="filt"><label class="f">من<input type="date" da
   <label class="f">الفرع<select data-fl="branch"><option value="">كل الفروع</option>${brNames(pg).map(b=>`<option ${b===FL.branch?'selected':''}>${esc(b)}</option>`).join('')}</select></label>
   <label class="f q">بحث<input type="search" data-fl="q" value="${esc(FL.q)}" placeholder="رقم، صنف، أو مورد"></label>
   <button class="btn" data-a="pastebuy">لصق من Excel</button><button class="btn main" data-a="neworder">${ico('plus')}طلب شراء جديد</button></div>`;
-const vList=pg=>`<div class="ph"><h2>${esc(pg.name)}</h2><div><button class="link" data-a="sups">الموردون</button><button class="link" data-a="page" data-id="${esc(pg.id)}">تعديل الصفحة والفروع</button></div></div>${listBody(pg)}`;
+const vList=pg=>`<div class="ph"><h2 style="margin-inline-end:auto">${esc(pg.name)}</h2><button class="link" data-a="page" data-id="${esc(pg.id)}">تعديل الصفحة والفروع</button><button class="btn" data-a="sups">الموردون</button></div>${listBody(pg)}`;
 
 /* ----- عرض الطلب: مجمّع حسب المورد مع حالة التسليم ----- */
 const kb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
@@ -675,7 +709,7 @@ function vView(o){
   const body=bySup(o).map(([k,ls],gi)=>ls.map(l=>`<tr><td class="p-n">${N(++n)}</td><td class="w p-na">${esc(l.name)}</td><td class="p-q">${N(fq(l.qty))}</td><td class="p-u">${esc(l.unit)}</td>${av?`<td class="p-av">${l.av!=null?`${N(fq(l.av))} ${esc(l.avU||'')}`:''}</td>`:''}<td class="p-pr">${N(fm(l.price))}</td><td class="p-t">${N(fm(lineT(l)))}${odd(l)?`<div class="low">الكمية × السعر = ${N(fm(lineC(l)))}</div>`:''}</td><td class="w p-su">${esc(l.sup)}</td>${nt?`<td class="w p-nt">${esc(l.note||'')}</td>`:''}<td class="st ${l.done?'y':''}"><button data-a="got" data-id="${esc(l.id)}" aria-pressed="${!!l.done}" aria-label="حالة تسليم ${esc(l.name)}: ${l.done?'تم التسليم':'لم يُسلَّم'}">${l.done?'تم التسليم':'لم يُسلَّم'}</button></td></tr>`).join('')
     +`<tr class="sb"><td>${N(letter(gi))}</td><td class="w" colspan="${q}">${esc(supTitle(k))}</td><td>${N(fm(r2(ls.reduce((t,l)=>t+lineT(l),0))))}</td><td></td>${nt?'<td></td>':''}<td></td></tr>`).join('');
   return `<div class="po"><div class="bar pick" style="margin-top:1.25rem"><button class="btn" data-a="olist">رجوع للطلبات</button><span class="grow"></span>${done<o.lines.length?'<button class="btn" data-a="gotall">تسليم كل الأصناف</button>':''}<button class="btn" data-a="osend" data-id="${esc(o.id)}">${ico('send')}إرسال</button><button class="btn" data-a="print">${ico('print')}طباعة</button><button class="btn" data-a="csvbuy">تنزيل Excel (CSV)</button><button class="btn main" data-a="oedit" data-id="${esc(o.id)}">${ico('edit')}تعديل</button></div>
-  <div class="panel"><div class="meta" style="justify-content:space-between;align-items:center"><h2>${titleH(o)} <span class="badge">${N(esc(o.no))}</span></h2><div class="sum"><span>إجمالي الطلب (${esc(S.cur)})</span>${N(fm(ordT(o)))}</div></div>
+  ${B.price?priceBox(B.price):''}<div class="panel"><div class="meta" style="justify-content:space-between;align-items:center"><h2>${titleH(o)} <span class="badge">${N(esc(o.no))}</span></h2><div class="sum"><span>إجمالي الطلب (${esc(S.cur)})</span>${N(fm(ordT(o)))}</div></div>
   <div class="scroll"><table><thead><tr><th>م</th><th>الصنف</th><th>الكمية المطلوبة</th><th>الوحدة</th>${av?'<th>الكمية المتوفرة</th>':''}<th>سعر الوحدة شامل الضريبة</th><th>الإجمالي شامل الضريبة</th><th>المورد</th>${nt?'<th>ملاحظة</th>':''}<th>حالة التسليم للفرع</th></tr></thead><tbody>${body}</tbody>
    <tfoot><tr><td></td><td class="w" colspan="${q}">الإجمالي</td><td>${N(fm(ordT(o)))}</td><td></td>${nt?'<td></td>':''}<td>تم تسليم ${N(done)} من ${N(o.lines.length)}</td></tr></tfoot></table></div>
   ${o.note?`<div class="box"><div class="bh"><h3>ملاحظات</h3></div><div class="bb" style="white-space:pre-wrap">${esc(o.note)}</div></div>`:''}
@@ -716,7 +750,7 @@ function vEdit(pg){
   <div class="savebar"><button class="btn main">حفظ الطلب</button><button type="button" class="btn" data-a="cancelorder">إلغاء</button><div class="err" role="alert"></div></div></form>`;
 }
 /* الكمية المتوفرة من رصيد جرد الفرع المرتبط */
-function stockOf(name){const b=brOf(curPage()).find(x=>x.name===DR.branch),it=b&&b.inv&&S.items.find(i=>invOf(i)===b.inv&&i.name===name);if(!it)return null;const c=calc(it);return {av:c.actual??c.book,u:it.unit}}
+function stockOf(name){const inv=branchInv(DR.page,DR.branch),it=inv&&itemIn(inv,name);if(!it)return null;const c=calc(it);return {av:c.actual??c.book,u:it.unit}}
 /* يملأ الخانات الفارغة أو التي مُلئت تلقائيًا من قبل، ولا يلمس ما كتبه المستخدم */
 function autoSet(l,tr,f,v){l.auto=l.auto||{};const own=l[f]!==''&&l[f]===l.auto[f],x=v==null?'':String(v);if((l[f]!==''&&!own)||l[f]===x)return;
   l[f]=x;l.auto[f]=x;$(`[data-l=${f}]`,tr).value=x;if(f==='price')delete l.tot}
@@ -738,7 +772,7 @@ async function saveOrder(f){
     if(!name){if(['qty','price','note'].every(k=>!l[k].trim()))continue;return bad(l,'name',`السطر ${i+1}: اكتب اسم الصنف.`)}
     const q=num(l.qty),pr=num(l.price),a=num(l.av);
     if(!okN(q)||q===0)return bad(l,'qty',`السطر ${i+1}: اكتب كمية أكبر من صفر.`);if(pr!==null&&!okN(pr))return bad(l,'price',`السطر ${i+1}: السعر رقم صفر أو أكبر.`);if(a!==null&&!okN(a))return bad(l,'av',`السطر ${i+1}: الكمية المتوفرة رقم صفر أو أكبر.`);
-    lines.push({id:l.id,name,qty:q,unit:l.unit.trim(),price:pr??0,sup:l.sup.trim()||d.def.trim(),done:!!l.done,...(l.tot!=null?{tot:l.tot}:{}),...(a!==null?{av:a,avU:l.avU.trim()}:{}),...(l.note.trim()?{note:l.note.trim()}:{})})}
+    lines.push({id:l.id,name,qty:q,unit:l.unit.trim(),price:pr??0,sup:supFix(l.sup.trim()||d.def.trim()),done:!!l.done,...(l.tot!=null?{tot:l.tot}:{}),...(a!==null?{av:a,avU:l.avU.trim()}:{}),...(l.note.trim()?{note:l.note.trim()}:{})})}
   if(!lines.length)return err('أضف صنفًا واحدًا على الأقل.');
   if(d.busy)return;
   if(d.add.length){if(!navigator.onLine)return err('رفع المرفقات يحتاج إلى الإنترنت. اتصل ثم احفظ، أو احذف المرفقات الجديدة.');
@@ -747,11 +781,11 @@ async function saveOrder(f){
   if(DR!==d){dropFiles(d.up);return}
   const now=S.orders.find(x=>x.id===d.id);
   if(d.was&&!now){d.was=null;d.files=d.files.filter(x=>d.up.includes(x));$('#fl').innerHTML=filesHTML();return err('حُذف هذا الطلب من جهاز آخر أثناء تعديلك. اضغط «حفظ الطلب» مرة أخرى لإعادة إنشائه، أو «إلغاء» لتركه محذوفًا.')}
-  let o={id:d.id,page:d.page,at:d.at,no,date:d.date,branch:d.branch,def:d.def.trim(),note:d.note.trim(),files:d.files,lines},i=S.orders.findIndex(x=>x.id===d.id);
+  let o={id:d.id,page:d.page,at:d.at,no,date:d.date,branch:d.branch,def:supFix(d.def.trim()),note:d.note.trim(),files:d.files,lines},i=S.orders.findIndex(x=>x.id===d.id);
   const mixed=now&&d.was&&st(now)!==st(d.was);if(mixed)o=mergeOrder(d.was,now,o,d.gone);
   if(i<0)S.orders.push(o);else S.orders[i]=o;
-  addSups([o.def,...o.lines.map(l=>l.sup)]);const pm=priceMsg(applyPrices(o,d.was));
-  DR=null;B={mode:'view',id:o.id};dropAfter(save(),d.gone);render();scrollTo(0,0);toast(mixed?`حُفظ الطلب ${o.no}، ودُمجت معه تعديلات وصلت من جهاز آخر. راجعه. ${pm}`:`حُفظ الطلب ${o.no}. ${pm}`);
+  const newS=addSups([o.def,...o.lines.map(l=>l.sup)]),pr=applyPrices(o,now),extra=`${pr.up.length?` تحدّث سعر ${pr.up.length} من الأصناف.`:''}${newS?` أضيف ${newS} إلى قائمة الموردين.`:''}`;
+  DR=null;B={mode:'view',id:o.id,price:pr};dropAfter(save(),d.gone);render();scrollTo(0,0);toast(mixed?`حُفظ الطلب ${o.no}، ودُمجت معه تعديلات وصلت من جهاز آخر. راجعه.${extra}`:`حُفظ الطلب ${o.no}.${extra}`);
 }
 /* دمج تعديلاتي مع تعديلات جهاز آخر على الطلب نفسه؛ حالة التسليم تؤخذ دائمًا من آخر نسخة */
 function mergeOrder(was,now,mine,gone){
@@ -764,27 +798,6 @@ function mergeOrder(was,now,mine,gone){
 }
 /* تُحذف ملفات المرفقات بعد تأكد حفظ الطلب فقط */
 function dropAfter(p,l){if(p&&l&&l.length)p.then(ok=>{if(ok===true)dropFiles(l)})}
-
-/* ----- الموردون وأسعار الشراء ----- */
-const tidy=x=>String(x??'').replace(/\s+/g,' ').trim();
-const supNames=()=>[...new Set([...S.sups.map(x=>x.name),...allLines().map(l=>l.sup)])].filter(Boolean).sort((a,b)=>a.localeCompare(b,'ar'));
-/* يضيف الأسماء الجديدة فقط ويرجع عددها */
-function addSups(names){const have=new Set(S.sups.map(x=>tidy(x.name).toLowerCase()));let n=0;
-  for(const x of names){const name=tidy(x).slice(0,60),k=name.toLowerCase();if(!name||have.has(k))continue;have.add(k);S.sups.push({id:uid(),name});n++}return n}
-/* سعر الشراء الجديد يصبح سعر الصنف في جرد الفرع. طلب أقدم لا يغيّر سعرًا أحدث، ولا يُحدَّث السعر إذا اختلفت الوحدة */
-function applyPrices(o,was){const r={done:[],unit:[],miss:[]},pg=S.pages.find(p=>p.id===o.page),b=pg&&brOf(pg).find(x=>x.name===o.branch);if(!b||!b.inv)return r;
-  const mine=S.items.filter(i=>invOf(i)===b.inv),same=was&&was.branch===o.branch&&was.date===o.date;
-  for(const l of o.lines){const w=same&&was.lines.find(x=>x.id===l.id);if(!(l.price>0)||(w&&w.price===l.price&&w.name===l.name&&w.unit===l.unit))continue;
-    const n=tidy(l.name),it=mine.find(i=>tidy(i.name)===n);if(!it){r.miss.push(l.name);continue}
-    if(l.unit&&tidy(l.unit)!==tidy(it.unit)){r.unit.push(l.name);continue}
-    if(it.cost===l.price)continue;
-    if(S.orders.some(x=>x.id!==o.id&&x.branch===o.branch&&x.date>o.date&&x.lines.some(y=>y.price>0&&tidy(y.name)===n))||S.moves.some(m=>m.item===it.id&&m.price!=null&&m.date>o.date))continue;
-    it.cost=l.price;r.done.push(l.name)}
-  return r}
-const priceMsg=r=>[r.done.length?`حُدّث سعر ${r.done.length} من الأصناف.`:'',r.unit.length?`لم يتغير سعر ${r.unit.join('، ')} لأن الوحدة تختلف عن وحدة الجرد.`:'',r.miss.length?`غير موجود في جرد الفرع: ${r.miss.slice(0,3).join('، ')}${r.miss.length>3?` و${r.miss.length-3} غيرها`:''}.`:''].filter(Boolean).join(' ');
-function supList(){const l=supNames();return l.length?`<ul class="files">${l.map(x=>{const n=S.orders.filter(o=>o.lines.some(y=>y.sup===x)).length;return `<li><span class="fn">${esc(x)}</span>${n?`<span class="sub">في ${N(n)} من الطلبات</span>`:`<button type="button" class="link bad" data-a="delsup" data-id="${esc(x)}" aria-label="حذف ${esc(x)}">حذف</button>`}</li>`}).join('')}</ul>`:'<p class="note">لا يوجد موردون محفوظون بعد.</p>'}
-function dSups(){showDlg(`<form id="supForm"><h2 id="dlgT">الموردون</h2><p class="note">أي مورد تكتبه في طلب شراء يُحفظ هنا تلقائيًا ويظهر لك عند الكتابة. لإضافة مجموعة، اكتب أو الصق كل اسم في سطر.</p>
-  <label class="f" style="margin-top:.75rem">إضافة موردين<textarea name="t" rows="5"></textarea></label>${actions('حفظ الموردين').replace('>إلغاء<','>إغلاق<')}</form><hr><h2>المحفوظون</h2><div id="supList">${supList()}</div>`)}
 
 /* ----- المرفقات: تُحفظ على أجزاء داخل قاعدة البيانات ----- */
 const PART=700000,OKT={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',xls:'application/vnd.ms-excel',csv:'text/csv',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
@@ -861,7 +874,7 @@ function dItem(id){
 function dPaste(){showDlg(`<form id="pasteForm"><h2 id="dlgT">لصق أصناف ${esc(invName())} من Excel</h2><p class="note">انسخ الأعمدة بهذا الترتيب: الصنف، القسم، الوحدة، آخر سعر شراء، حد الطلب، الرصيد. الصنف فقط مطلوب، والصنف الموجود بنفس الاسم تُحدَّث بياناته.</p>
   <label class="f" style="margin-top:.75rem">الأصناف<textarea name="t" rows="8" placeholder="الصنف&#9;القسم&#9;الوحدة&#9;آخر سعر شراء&#9;حد الطلب&#9;الرصيد"></textarea></label>${actions('إضافة الأصناف')}</form>`)}
 function dClose(){const t=totals(),left=t.n-t.done,first=isFirst();
-  showDlg(`<form id="closeForm"><h2 id="dlgT">${first?'إقفال الجرد الأولي':'إقفال الجرد'}</h2><p>${left?(first?`لم يُعد ${N(left)} من الأصناف، وسيبدأ كل منها برصيده المكتوب في صفحة الأصناف، أو بصفر إذا لم تكتب له رصيدًا. `:`لم يُعد ${N(left)} من الأصناف، وسيُرحَّل رصيدها الدفتري كما هو. `):''}${first?'العدد الفعلي يصبح الرصيد الدفتري للجرد القادم، ولا تُحسب فروقات في هذا الجرد.':'العدد الفعلي يصبح رصيد أول الفترة الجديدة، وتنتقل الحركات إلى السجل.'}</p><p class="low" id="late"></p>
+  showDlg(`<form id="closeForm" data-top="${esc(hist()[0]?.id||'')}"><h2 id="dlgT">${first?'إقفال الجرد الأولي':'إقفال الجرد'}</h2><p>${left?(first?`لم يُعد ${N(left)} من الأصناف، وسيبدأ كل منها برصيده المكتوب في صفحة الأصناف، أو بصفر إذا لم تكتب له رصيدًا. `:`لم يُعد ${N(left)} من الأصناف، وسيُرحَّل رصيدها الدفتري كما هو. `):''}${first?'العدد الفعلي يصبح الرصيد الدفتري للجرد القادم، ولا تُحسب فروقات في هذا الجرد.':'العدد الفعلي يصبح رصيد أول الفترة الجديدة، وتنتقل الحركات إلى السجل.'}</p><p class="low" id="late"></p>
   <div class="grid2" style="margin-top:.75rem"><label class="f">تاريخ الجرد<input type="date" name="date" value="${today()}"></label><label class="f">القائم بالجرد<input name="by" maxlength="60" value="${esc(hist()[0]?.by||'')}"></label><label class="f all">ملاحظة (اختياري)<input name="note" maxlength="200"></label></div>${actions(first?'إقفال الجرد الأولي':'إقفال الجرد')}</form>`);lateNote()}
 function lateNote(){const d=$('#closeForm').elements.date.value,n=d?invMoves().filter(m=>m.date>d).length:0;$('#late').textContent=n?`${n} من الحركات تاريخها بعد تاريخ الجرد، وستبقى للفترة القادمة ولا تدخل في هذا الإقفال.`:''}
 function dPage(id){const p=S.pages.find(x=>x.id===id);
@@ -922,8 +935,10 @@ document.addEventListener('click',e=>{
   else if(a==='cancelorder')leaveEdit(()=>{B=S.orders.some(o=>o.id===B.id)?{mode:'view',id:B.id}:{mode:'list',id:null};render()});
   else if(a==='csvlist'){const l=filtered(curPage());download(fileName(`طلبات-الشراء-${today()}.csv`),csv([['#','رقم الطلب','العنوان','التاريخ','الفرع','الموردون','الإجمالي','الأسطر','تم تسليمه'],...l.map((o,i)=>[i+1,o.no,ordTitle(o),o.date,o.branch,[...new Set(o.lines.map(x=>x.sup).filter(Boolean))].join('، '),ordT(o),o.lines.length,o.lines.filter(x=>x.done).length])]),'text/csv;charset=utf-8')}
   else if(a==='pastebuy')dPasteBuy();
+  else if(a==='hideprice'){delete B.price;render()}
   else if(a==='sups')dSups();
-  else if(a==='delsup'){S.sups=S.sups.filter(x=>x.name!==id);save();$('#supList').innerHTML=supList();toast('حُذف المورد من القائمة')}
+  else if(a==='supedit'){D.close();dSup(id)}
+  else if(a==='supdel'){const x=S.sups.find(y=>y.id===id);D.close();ask('حذف المورد',`سيُحذف ${esc(x.name)} من قائمة الموردين. الطلبات السابقة لا تتغير.`,'حذف المورد',()=>{S.sups=S.sups.filter(y=>y.id!==id);save();render();dSups()})}
   else if(a==='got'){const l=curOrder().lines.find(x=>x.id===id);l.done=!l.done;save();render();const n=$(`[data-a=got][data-id="${esc(id)}"]`);n&&n.focus()}
   else if(a==='gotall'){curOrder().lines.forEach(l=>l.done=true);save();render();toast('سُلّمت كل الأصناف')}
   else if(a==='delorder'){const o=curOrder();ask('حذف الطلب',`سيُحذف الطلب ${N(esc(o.no))} (${titleH(o)}) وفيه ${N(o.lines.length)} من الأصناف${(o.files||[]).length?' مع مرفقاته':''}. لا يمكن استرجاعه.`,'حذف الطلب',()=>{S.orders=S.orders.filter(x=>x.id!==o.id);B={mode:'list',id:null};dropAfter(save(),o.files);render();toast('حُذف الطلب')})}
@@ -989,7 +1004,7 @@ document.addEventListener('change',e=>{
   else if(t.matches('[data-count]')){t.value=S.counts[t.closest('.row').dataset.id]??'';t.removeAttribute('aria-invalid');toast('اكتب رقمًا صفرًا أو أكبر')}
   else if(t.id==='file'){const f=t.files[0];t.value='';if(!f)return;f.text().then(x=>{let d;try{d=JSON.parse(x)}catch(_){}
     const blobs=d&&d.blobs,hasOrd=d&&d.orders,hasSup=d&&d.sups;D.close();d=clean(d);if(!d){toast('هذا الملف ليس نسخة سليمة من هذا الموقع، ولم يتغير شيء. اختر ملف JSON الذي نزّلته من هنا.');return}
-    ask('استعادة النسخة',`ستُستبدل كل البيانات الحالية بنسخة فيها ${N(d.items.length)} صنفًا و${N(d.history.length)} جردًا مقفلًا. ستُنزَّل نسخة من بياناتك الحالية قبل الاستبدال.`,'تنزيل نسخة ثم الاستعادة',()=>{backup();S={...d,orders:hasOrd?d.orders:S.orders,sups:hasSup?d.sups:S.sups};save();addSecond();render();toast('استُعيدت النسخة');if(blobs&&C)putBlobs(blobs)})})}
+    ask('استعادة النسخة',`ستُستبدل كل البيانات الحالية بنسخة فيها ${N(d.items.length)} صنفًا و${N(d.history.length)} جردًا مقفلًا. ستُنزَّل نسخة من بياناتك الحالية قبل الاستبدال.`,'تنزيل نسخة ثم الاستعادة',()=>{backup();S={...d,orders:hasOrd?d.orders:S.orders,...(hasSup?{}:{sups:S.sups,sup1:S.sup1})};save();addSecond();render();toast('استُعيدت النسخة');if(blobs&&C)putBlobs(blobs)})})}
 });
 for(const ev of ['dragover','dragleave','drop'])document.addEventListener(ev,e=>{const z=e.target.closest&&e.target.closest('.drop');if(!z){if(DR&&ev!=='dragleave')e.preventDefault();return}e.preventDefault();z.classList.toggle('on',ev==='dragover');if(ev==='drop')addFiles([...e.dataTransfer.files])});
 window.addEventListener('beforeunload',e=>{if(DR&&DR.dirty){e.preventDefault();e.returnValue=''}});
@@ -1006,10 +1021,11 @@ async function claimClose(){
 }
 async function closeInv(f,v,err){
   if(!v.date)return err('اختر تاريخ الجرد.');
-  if(C){const b=$('.btn.main',f),top=hist()[0]?.id;b.disabled=true;err('جارٍ التأكد من آخر البيانات…');
+  const top=f.dataset.top,again=()=>(hist()[0]?.id||'')!==top,taken='أُقفل هذا الجرد للتو من جهاز آخر. أغلق النافذة وراجع السجل.';if(again())return err(taken);
+  if(C){const b=$('.btn.main',f);b.disabled=true;err('جارٍ التأكد من آخر البيانات…');
     try{await claimClose()}catch(e){b.disabled=false;return err(e&&e.code==='changed'?'وصلت تعديلات من جهاز آخر الآن. راجع الأعداد ثم اضغط الإقفال مرة أخرى.':e&&e.code==='timeout'?'الإقفال يحتاج إلى الإنترنت حتى لا يتكرر من جهازين. اتصل ثم حاول مرة أخرى.':'تعذّر الإقفال. '+(e&&e.code||''))}
     if(!f.isConnected||!D.open)return;
-    if(hist()[0]?.id!==top){b.disabled=false;return err('أُقفل هذا الجرد للتو من جهاز آخر. أغلق النافذة وراجع السجل.')}}
+    if(again()){b.disabled=false;return err(taken)}}
   const until=v.date,first=isFirst(),rows=[],t=totals(until),mine=its(),mv=invMoves().filter(m=>m.date<=until),before={open:{},moves:mv,counts:invCounts()},hid=uid();
   for(const [k,l] of groups(mine))for(const it of l){const c=calc(it,until);rows.push({name:it.name,cat:k,unit:it.unit,cost:it.cost,open:it.open,...c,...(first?{diff:null,val:null,bal:c.actual??c.book}:{})});before.open[it.id]=it.open}
   if(first)t.short=t.over=t.net=0;
@@ -1050,9 +1066,14 @@ document.addEventListener('submit',e=>{
     if(f.id==='taskEdit'){const t=S.tasks.find(x=>x.id===f.dataset.id);if(due===t.due&&t.day)d.day=t.day;Object.assign(t,d,{page:v.page});save();D.close();render();toast('حُفظ التعديل')}
     else{S.tasks.push({id:uid(),at:Date.now(),page:sec,...d,done:'',last:''});save();render();toast('أضيفت المهمة');$('#taskForm').elements.what.focus()}
   }else if(f.id==='orderForm'){saveOrder(f);
-  }else if(f.id==='supForm'){
-    const l=v.t.split(/\r?\n/).map(x=>tidy(x.split('\t')[0])).filter(x=>x&&!/^(اسم )?(ال)?مورد(ين|ون)?$/.test(x));if(!l.length)return err('اكتب اسم مورد واحد على الأقل.');
-    const n=addSups(l);if(n)save();f.elements.t.value='';err('');$('#supList').innerHTML=supList();toast(n?`حُفظ ${n} من الموردين${l.length>n?`، و${l.length-n} مكرر`:''}`:'كل هذه الأسماء محفوظة من قبل');
+  }else if(f.id==='supAdd'){
+    const l=v.t.split(/\r?\n/).map(x=>x.split('\t')[0].trim().slice(0,60)).filter(x=>x&&!/^(اسم )?(ال)?مورد(ين|ون)?$/.test(x));if(!l.length)return err('اكتب اسم مورد واحد على الأقل.');
+    const n=addSups(l);if(n)save();D.close();render();dSups(n===l.length?`أضيف ${n}.`:`أضيف ${n}، و${l.length-n} مسجل من قبل.`);
+  }else if(f.id==='supEdit'){
+    const x=S.sups.find(y=>y.id===f.dataset.id),name=v.name.trim().replace(/\s+/g,' '),was=x&&x.name;if(!x)return D.close();if(!name)return err('اكتب اسم المورد.');
+    if(S.sups.some(y=>y!==x&&nk(y.name)===nk(name)))return err('يوجد مورد بهذا الاسم.');
+    x.name=name;for(const o of S.orders){if(o.def===was)o.def=name;for(const l of o.lines)if(l.sup===was)l.sup=name}
+    save();D.close();render();dSups();
   }else if(f.id==='pasteBuy'){
     const x=readOrder(v.t);if(x.err)return err(x.err);const bad=x.lines.filter(odd).length;
     x.lines=x.lines.map(l=>newLine({...l,qty:str(l.qty),price:str(l.price)}));D.close();
