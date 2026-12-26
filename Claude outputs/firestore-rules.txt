@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function admin() {
+      return request.auth != null && request.auth.token.email == 'ahmed@example.com';
+    }
+    function me() {
+      return get(/databases/$(database)/documents/lounge/main/members/$(request.auth.uid)).data;
+    }
+    function active() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/lounge/main/members/$(request.auth.uid))
+        && me().on == true;
+    }
+    function canSee(k) { return active() && k in me().see; }
+    function canEdit(k) { return active() && k in me().edit; }
+    function manager() { return active() && me().get('role', '') == 'mgr'; }
+
+    match /lounge/{document=**} {
+      allow read, write: if admin();
+    }
+    match /lounge/main/members/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+    match /lounge/main/pub/{k} {
+      allow get: if canSee(k);
+    }
+    match /lounge/main/seq/{page} {
+      allow get: if active() && page in me().pages;
+      allow update: if active() && page in me().pages
+        && request.resource.data.keys().hasOnly(['n'])
+        && request.resource.data.n == resource.data.n + 1;
+    }
+    match /lounge/main/orders/{id} {
+      allow read: if canSee(resource.data.key);
+      allow create: if canEdit(request.resource.data.key)
+        && request.resource.data.c == request.auth.uid;
+      allow update: if canEdit(resource.data.key)
+        && canEdit(request.resource.data.key)
+        && request.resource.data.get('c', '') == resource.data.get('c', '');
+      allow delete: if canEdit(resource.data.key) && me().del == true
+        && !exists(/databases/$(database)/documents/approvals/$(id));
+    }
+    match /lounge/main/files/{id} {
+      allow get: if canSee(resource.data.key);
+      allow create: if canEdit(request.resource.data.key);
+      allow update: if canEdit(resource.data.key) && canEdit(request.resource.data.key);
+      allow delete: if canEdit(resource.data.key);
+    }
+    function canReq(v) { return active() && v in me().get('req', []); }
+    match /lounge/main/reqpub/{v} {
+      allow get: if canReq(v);
+    }
+    match /lounge/main/reqs/{id} {
+      allow read: if canReq(resource.data.inv);
+      allow create: if canReq(request.resource.data.inv)
+        && request.resource.data.keys().hasOnly(['inv', 'by', 'at', 'date', 'form', 'note', 'st', 'lines'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.st == 'new'
+        && request.resource.data.at is number
+        && request.resource.data.date is string
+        && request.resource.data.lines is string
+        && request.resource.data.lines.size() < 60000
+        && request.resource.data.form is string
+        && request.resource.data.form.size() < 100
+        && request.resource.data.note is string
+        && request.resource.data.note.size() < 500;
+      allow delete: if canReq(resource.data.inv)
+        && resource.data.by == request.auth.uid
+        && resource.data.st == 'new';
+    }
+    function bot() {
+      return get(/databases/$(database)/documents/lounge/main/bots/$(request.auth.uid)).data;
+    }
+    function botOn() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/lounge/main/bots/$(request.auth.uid))
+        && bot().on == true;
+    }
+    match /lounge/main/botdata/{d} {
+      allow get: if botOn() && d in bot().read;
+    }
+    match /lounge/main/botin/{id} {
+      allow create: if botOn()
+        && request.resource.data.keys().hasOnly(['by', 'inv', 'lines', 'note'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.inv in bot().draft
+        && request.resource.data.lines is string
+        && request.resource.data.lines.size() < 5000
+        && request.resource.data.get('note', '') is string
+        && request.resource.data.get('note', '').size() < 500;
+    }
+
+    match /approvals/{id} {
+      allow read: if admin() || canSee(resource.data.key);
+      allow create: if admin() && !('mgr' in request.resource.data);
+      allow update: if admin()
+        && request.resource.data.get('mgr', '') == resource.data.get('mgr', '');
+      allow update: if manager() && canSee(resource.data.key)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mgr'])
+        && resource.data.acc.ok == true
+        && request.resource.data.mgr.h == resource.data.acc.h
+        && request.resource.data.mgr.n == resource.data.acc.n;
+      allow delete: if admin();
+    }
+  }
+}
