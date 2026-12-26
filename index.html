@@ -255,7 +255,7 @@ dialog{box-shadow:0 1.25rem 3rem rgb(8 24 22/.25)}#toast{box-shadow:0 .5rem 1.5r
   .po tbody tr.sb{background:var(--hl)}.po tfoot tr{background:var(--h);flex-wrap:wrap}.po tr.sb td,.po tfoot td{border:0;background:none!important}
   .po tr.sb .w,.po tfoot .w{flex:1}
 }
-@media screen and (max-width:46rem){.acts{flex-wrap:wrap;gap:.4rem}.acts .btn{padding:.35rem .55rem;font-size:.82rem}}
+@media screen and (max-width:46rem){.acts{flex:1 1 100%;min-width:0;justify-content:flex-start;gap:.4rem}.acts .btn{padding:.35rem .55rem;font-size:.82rem}}
 @media screen and (max-width:46rem){.ur{grid-template-columns:1fr 1fr}.ur>label:first-child{grid-column:1}.ur>.ic{grid-area:1/2;justify-self:end}.flow{grid-template-columns:1fr 1fr}.rl{grid-template-columns:1fr 1fr}.rl>.sub:not([data-rc]){grid-column:1/-1}.po .rc table,.po .rc tbody{display:block}.po .rc tbody tr{display:grid;grid-template-columns:1fr auto auto;gap:.2rem .7rem}.po .rc tbody td:first-child{grid-column:1/-1;font-weight:550}.po .rc tbody td:nth-child(3){display:none}.savebar .btn{flex:1 1 auto}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
@@ -282,7 +282,7 @@ dialog{box-shadow:0 1.25rem 3rem rgb(8 24 22/.25)}#toast{box-shadow:0 .5rem 1.5r
 <body>
 <div id="warn" role="alert" hidden>المتصفح لا يسمح بحفظ البيانات هنا. افتح الموقع في نافذة عادية (غير خفية) قبل بدء الجرد.</div>
 <header class="wrap" id="hd">
-  <div class="top"><div><h1 id="title"></h1><div id="sync" role="status" hidden></div></div><div class="acts"><button class="btn" id="usersBtn" data-a="users" hidden>المستخدمون</button><button class="btn" data-a="settings">الإعدادات والنسخ</button><button class="btn bad" id="out" data-a="logout" hidden>تسجيل الخروج</button></div></div>
+  <div class="top"><div><h1 id="title"></h1><div id="sync" role="status" hidden></div></div><div class="acts"><button class="btn" id="usersBtn" data-a="users" hidden>المستخدمون</button><button class="btn" id="botsBtn" data-a="bots" hidden>ربط بوت</button><button class="btn" data-a="settings">الإعدادات والنسخ</button><button class="btn bad" id="out" data-a="logout" hidden>تسجيل الخروج</button></div></div>
   <div class="secs" id="secs" role="navigation" aria-label="صفحات الموقع"></div>
   <div class="brs" id="brs" role="group" aria-label="فرع الجرد" hidden></div>
   <nav id="sub" aria-label="أقسام الجرد">
@@ -430,11 +430,14 @@ async function enter(u){
   role==='member'?enterMember(u):enterAdmin(u);
 }
 function enterAdmin(u){
-  C.raw={};C.ap={};C.aps=null;C.gotAp=C.apErr=false;C.mems=[];C.pubs=null;C.seqs=null;C.gotMems=C.gotOrd=false;C.base=flat({...blank(),pages:[]});gateMsg('جارٍ تحميل بيانات الجرد…');
+  C.raw={};C.bots=[];C.bin=[];C.bd=null;C.gotBots=false;C.ap={};C.aps=null;C.gotAp=C.apErr=false;C.mems=[];C.pubs=null;C.seqs=null;C.gotMems=C.gotOrd=false;C.base=flat({...blank(),pages:[]});gateMsg('جارٍ تحميل بيانات الجرد…');
   clearTimeout(C.slow);C.slow=setTimeout(()=>{if(!C.ready&&!C.asking)gateMsg('التحميل أطول من المعتاد. تأكد من الإنترنت، ومن إنشاء Firestore Database في Firebase.',reloadBtn+outBtn)},15000);
   const bad=e=>{clearTimeout(C.slow);C.ready=false;gate(e.code==='permission-denied'?`<p>هذا الحساب ليس له صلاحية على الموقع. اطلب من المدير إضافتك من صفحة «المستخدمون». إذا كنت المدير، تأكد أن هذا العنوان مكتوب في صفحة Rules:</p><code>${esc(u.email)}</code>${reloadBtn}${outBtn}`:`<p>تعذّر تحميل البيانات. ${esc(e.code||'')}</p>${reloadBtn}${outBtn}`)};
   const o={includeMetadataChanges:true};
   C.subs=[C.F.onSnapshot(C.main,o,onMain,bad),C.F.onSnapshot(C.hist,o,onHist,bad),C.F.onSnapshot(C.ords,o,onOrd,bad),
+    C.F.onSnapshot(sub('bots'),q=>{C.bots=q.docs.map(x=>({id:x.id,...x.data()}));C.gotBots=true;publish();if($('#botList'))$('#botList').innerHTML=botList()},()=>{}),
+    C.F.onSnapshot(sub('botdata'),q=>{C.bd=Object.fromEntries(q.docs.map(x=>[x.id,x.data().json]));publish()},()=>{}),
+    C.F.onSnapshot(sub('botin'),q=>{const l=q.docs.map(x=>({id:x.id,...x.data()})),diff=st(l)!==st(C.bin);C.bin=l;if(C.ready&&diff)refresh()},()=>{}),
     C.F.onSnapshot(sub('members'),q=>{C.mems=q.docs.map(x=>({id:x.id,...x.data()}));C.gotMems=true;publish();if($('#memList'))$('#memList').innerHTML=memList()},()=>{}),
     C.F.onSnapshot(sub('pub'),q=>{C.pubs=Object.fromEntries(q.docs.map(x=>[x.id,x.data().json]));publish()},()=>{}),
     C.F.onSnapshot(sub('seq'),q=>{C.seqs=Object.fromEntries(q.docs.map(x=>[x.id,x.data().n]));publish()},()=>{}),
@@ -456,7 +459,7 @@ function writeOrd(batch,o){const F=C.F,key=kOf(o.page,o.branch),was=C.raw[o.id];
   if(was&&was.key!==key)for(const f of o.files||[])for(let i=0;i<f.parts;i++)batch.set(partRef(f.id,i),{key},{merge:true});
   C.raw[o.id]={key,c:was?was.c:C.user.uid}}
 /* ينشر للمستخدمين الفرعيين ما يحتاجونه فقط: أسماء الأصناف ووحداتها والموردين، دون أسعار الجرد أو أرصدته */
-let pubT=0;function publish(){clearTimeout(pubT);pubT=setTimeout(doPublish,400)}
+let pubT=0;function publish(){clearTimeout(pubT);pubT=setTimeout(()=>{doPublish();if(C)pubBots()},400)}
 function doPublish(){
   if(!C||C.mem||C.leaving||!C.ready||!C.gotMems||!C.gotOrd||!C.pubs||!C.seqs||!C.mems.length||!navigator.onLine)return;
   const F=C.F,want={},sups=supNames();let n=0,b=F.writeBatch(C.db);const add=f=>{f(b);if(++n%300===0){b.commit().catch(()=>{});b=F.writeBatch(C.db)}};
@@ -622,12 +625,12 @@ const match=it=>!q||(it.name+' '+it.cat).toLowerCase().includes(q.toLowerCase())
 let shownSec=null;
 function render(){
   $('#title').textContent=S.name;if(C)try{localStorage.setItem('lounge-name',S.name)}catch(e){}
-  const mem=C&&C.mem;if(mem&&!S.pages.some(p=>p.id===sec))sec=S.pages[0].id;const pg=S.pages.find(p=>p.id===sec);if(!pg)sec='inv';$('#usersBtn').hidden=!C||!!mem;$('[data-a=settings]').textContent=mem?'كلمة السر':'الإعدادات والنسخ';const isTask=pg&&pg.type!=='inv',isBuy=pg&&pg.type==='buy';document.title=`${nameOf(sec)} | ${S.name}`;
+  const mem=C&&C.mem;if(mem&&!S.pages.some(p=>p.id===sec))sec=S.pages[0].id;const pg=S.pages.find(p=>p.id===sec);if(!pg)sec='inv';$('#usersBtn').hidden=$('#botsBtn').hidden=!C||!!mem;$('[data-a=settings]').textContent=mem?'كلمة السر':'الإعدادات والنسخ';const isTask=pg&&pg.type!=='inv',isBuy=pg&&pg.type==='buy';document.title=`${nameOf(sec)} | ${S.name}`;
   /* الجرد تبويب واحد، والفرع يُختار من داخله؛ يُفتح على آخر فرع استُخدم */
   const inP=[{id:'inv',name:S.main},...S.pages.filter(p=>p.type==='inv')],onInv=!mem&&(!pg||pg.type==='inv');if(onInv)try{localStorage.setItem('lounge-inv',sec)}catch(e){}
   let lastInv='inv';try{lastInv=localStorage.getItem('lounge-inv')}catch(e){}if(!inP.some(p=>p.id===lastInv))lastInv='inv';
   $('#brs').hidden=!onInv;$('#brs').innerHTML=onInv?`<span>الفرع</span>${inP.map(p=>`<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="true"':''}>${esc(p.name)}${invBranch(p.id)?` <span class="br">${esc(invBranch(p.id))}</span>`:''}</button>`).join('')}`:'';
-  $('#secs').innerHTML=[...(mem?[]:[{id:onInv?sec:lastInv,name:'الجرد',type:'inv'}]),...S.pages.filter(p=>p.type!=='inv')].map(p=>{const n=p.type==='inv'?0:p.type==='buy'?waitMe(p.id):dueCount(p.id);return `<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="page"':''}>${esc(p.name)}${n?`<span class="n" aria-label="${p.type==='buy'?'بانتظارك':'مستحقة'}: ${n}">${n}</span>`:''}</button>`}).join('')+(mem?'':'<button class="add" data-a="page">+ إضافة صفحة</button>');
+  $('#secs').innerHTML=[...(mem?[]:[{id:onInv?sec:lastInv,name:'الجرد',type:'inv'}]),...S.pages.filter(p=>p.type!=='inv')].map(p=>{const n=p.type==='inv'?0:p.type==='buy'?waitMe(p.id)+(isAcc()?C.bin.filter(x=>brOf(p).some(b=>b.inv===String(x.inv))).length:0):dueCount(p.id);return `<button data-sec="${esc(p.id)}" ${p.id===sec?'aria-current="page"':''}>${esc(p.name)}${n?`<span class="n" aria-label="${p.type==='buy'?'بانتظارك':'مستحقة'}: ${n}">${n}</span>`:''}</button>`}).join('')+(mem?'':'<button class="add" data-a="page">+ إضافة صفحة</button>');
   if(shownSec!==sec){shownSec=sec;const x=$('#secs'),c=$('[aria-current]',x);if(c){const p=x.getBoundingClientRect(),r=c.getBoundingClientRect();x.scrollLeft+=r.left+r.width/2-p.left-p.width/2}}
   document.body.classList.toggle('buy',!!isBuy||!!(pg&&pg.type==='iss'));$('#sub').hidden=!!isTask;const ed=$('#subEdit');ed.hidden=!pg;ed.dataset.id=sec;
   if(isTask){$('#main').innerHTML=isBuy?vBuy(pg):pg.type==='iss'?vIss(pg):vTasks(pg);if(IR&&pg.type==='iss')issFill();return}
@@ -847,7 +850,7 @@ const filtHTML=pg=>`<div class="filt"><label class="f">من<input type="date" da
   <label class="f">الحالة<select data-fl="st"><option value="">الكل</option>${Object.entries(STX).map(([k,v])=>`<option value="${k}" ${k===FL.st?'selected':''}>${v[0]}</option>`).join('')}</select></label>
   <label class="f q">بحث<input type="search" data-fl="q" value="${esc(FL.q)}" placeholder="رقم، صنف، أو مورد"></label>
   ${canAdd(pg)?`<button class="btn" data-a="pastebuy">لصق من Excel</button><button class="btn main" data-a="neworder">${ico('plus')}طلب شراء جديد</button>`:''}</div>`;
-const vList=pg=>`<div class="ph"><h2 style="margin-inline-end:auto">${esc(pg.name)}</h2>${C&&C.mem?'':`<button class="link" data-a="page" data-id="${esc(pg.id)}">تعديل الصفحة والفروع</button><button class="btn" data-a="sups">الموردون</button>`}</div>${isAcc()&&C.apErr?'<div class="box" role="alert"><div class="bb"><b class="low">الاعتماد لم يُفعّل بعد</b><p>الصق القواعد الجديدة في Firebase (Firestore ثم Rules) واضغط Publish، ثم حدّث هذه الصفحة.</p></div></div>':isAcc()&&C.gotMems&&!C.mems.some(m=>m.role==='mgr'&&m.on)?'<div class="box"><div class="bb" style="display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;justify-content:space-between"><span>لا يوجد مدير حسابات بعد. أضفه ليعتمد طلبات الشراء بعدك.</span><button class="btn" data-a="users">المستخدمون</button></div></div>':''}${listBody(pg)}`;
+const vList=pg=>`<div class="ph"><h2 style="margin-inline-end:auto">${esc(pg.name)}</h2>${C&&C.mem?'':`<button class="link" data-a="page" data-id="${esc(pg.id)}">تعديل الصفحة والفروع</button><button class="btn" data-a="sups">الموردون</button>`}</div>${isAcc()&&C.apErr?'<div class="box" role="alert"><div class="bb"><b class="low">الاعتماد لم يُفعّل بعد</b><p>الصق القواعد الجديدة في Firebase (Firestore ثم Rules) واضغط Publish، ثم حدّث هذه الصفحة.</p></div></div>':isAcc()&&C.gotMems&&!C.mems.some(m=>m.role==='mgr'&&m.on)?'<div class="box"><div class="bb" style="display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;justify-content:space-between"><span>لا يوجد مدير حسابات بعد. أضفه ليعتمد طلبات الشراء بعدك.</span><button class="btn" data-a="users">المستخدمون</button></div></div>':''}${botHTML()}${listBody(pg)}`;
 
 /* ----- عرض الطلب: مجمّع حسب المورد مع حالة التسليم ----- */
 const kb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
@@ -942,7 +945,7 @@ async function saveOrder(f){
   const mixed=now&&d.was&&st(now)!==st(d.was);if(mixed)o=mergeOrder(d.was,now,o,d.gone);
   if(i<0)S.orders.push(o);else S.orders[i]=o;
   const newS=addSups([o.def,...o.lines.map(l=>l.sup)]),pr=o.fl?{up:[],unit:[],miss:[],old:[]}:applyPrices(o,now),extra=`${pr.up.length?` تحدّث سعر ${pr.up.length} من الأصناف.`:''}${newS?` أضيف ${newS} إلى قائمة الموردين.`:''}`;
-  DR=null;B={mode:'view',id:o.id,price:pr};dropAfter(save(),d.gone);render();scrollTo(0,0);toast(mixed?`حُفظ الطلب ${o.no}، ودُمجت معه تعديلات وصلت من جهاز آخر. راجعه.${extra}`:`حُفظ الطلب ${o.no}.${o.fl&&fstat(o)==='acc'?' وهو الآن بانتظار اعتماد المحاسب.':''}${extra}`);
+  DR=null;B={mode:'view',id:o.id,price:pr};dropAfter(save(),d.gone);if(d.bot)dropBin(d.bot);render();scrollTo(0,0);toast(mixed?`حُفظ الطلب ${o.no}، ودُمجت معه تعديلات وصلت من جهاز آخر. راجعه.${extra}`:`حُفظ الطلب ${o.no}.${o.fl&&fstat(o)==='acc'?' وهو الآن بانتظار اعتماد المحاسب.':''}${extra}`);
 }
 /* دمج تعديلاتي مع تعديلات جهاز آخر على الطلب نفسه؛ حالة التسليم تؤخذ دائمًا من آخر نسخة */
 function mergeOrder(was,now,mine,gone){
@@ -1260,6 +1263,63 @@ async function saveMember(f,v,err){
     D.close();dUsers();toast(id?'حُفظت الصلاحيات':'أضيف المستخدم. أعطه اسم الدخول وكلمة السر.');publish();
   }catch(e){b.disabled=false;err(e.m||(/email-already/.test(e.code||'')?'اسم الدخول مستخدم من قبل. اختر اسمًا آخر، أو عدّل المستخدم الموجود.':e.code==='permission-denied'?'لم تسمح قاعدة البيانات بالحفظ. راجع صفحة Rules.':authErr(e)))}
 }
+/* ----- ربط بوت أو وكيل -----
+   كل بوت حساب منفصل، والمفتاح كلمة سره: يظهر مرة واحدة ولا يُحفظ في الموقع. البوت لا يقرأ إلا مستندات botdata
+   المسموحة له، ولا يكتب إلا مسودات في botin، وقواعد Firebase تمنعه مما سوى ذلك */
+const botRef=id=>C.F.doc(sub('bots'),id),BTY={telegram:'تيليجرام',whatsapp:'واتساب',ai:'وكيل ذكاء اصطناعي',other:'آخر'};
+const BOTP=[['stock','قراءة الأرصدة وحد الطلب'],['orders','قراءة حالة طلبات الشراء'],['draft','تجهيز مسودة طلب شراء']];
+const botHas=(b,k,inv)=>k==='draft'?(b.draft||[]).includes(inv):(b.read||[]).includes(`${k}-${inv}`),botInvs=b=>invs().filter(x=>BOTP.some(([k])=>botHas(b,k,x.id)));
+/* ما يُنشر للبوتات: كميات وحالات فقط، دون أسعار أو موردين */
+function pubBots(){if(!isAcc()||C.leaving||!C.ready||!C.gotOrd||!C.gotBots||!C.bd||!navigator.onLine)return;
+  const need=new Set(C.bots.filter(b=>b.on).flatMap(b=>b.read||[])),want={};
+  for(const x of invs()){let k=`stock-${x.id}`;if(need.has(k))want[k]=st({branch:x.name,...(firstOf(x.id)?{note:'الجرد الأولي لهذا الفرع لم يُقفل، فالأرصدة غير مؤكدة'}:{}),items:itsOf(x.id).map(i=>{const q=avOf(i);return {name:i.name,category:i.cat,unit:i.unit,balance:q,reorder_level:i.min,low:i.min>0&&q<=i.min,...((i.us||[]).length?{other_units:i.us.map(u=>({unit:u.u,contains:u.f}))}:{})}})});
+    k=`orders-${x.id}`;if(need.has(k))want[k]=st({branch:x.name,orders:S.orders.filter(o=>branchInv(o.page,o.branch)===x.id).sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at).slice(0,100).map(o=>({no:o.no,date:o.date,status:o.fl?STX[fstat(o)][0]:`تسلّم ${doneN(o)} من ${o.lines.length}`,items:o.lines.map(l=>({name:l.name,ordered:l.qty,...(o.fl?{received:gotQ(o,l)}:{}),unit:l.unit}))}))})}
+  const b=C.F.writeBatch(C.db);let n=0;for(const k in want)if(C.bd[k]!==want[k]){C.bd[k]=want[k];b.set(C.F.doc(sub('botdata'),k),{json:want[k],at:new Date().toISOString()});n++}
+  for(const k in C.bd)if(!(k in want)){delete C.bd[k];b.delete(C.F.doc(sub('botdata'),k));n++}
+  if(n)b.commit().catch(()=>{})}
+function botList(){return C.bots.length?`<ul class="files">${[...C.bots].sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar')).map(b=>`<li><span class="fn"><b>${esc(b.name)}</b> <span class="sub">${esc(BTY[b.type]||'')}</span> ${b.on?'<span class="badge y">يعمل</span>':'<span class="badge r">موقوف</span>'}<br><span class="sub">${esc(BOTP.filter(([k])=>botInvs(b).some(x=>botHas(b,k,x.id))).map(x=>x[1]).join('، ')||'بدون صلاحيات')} (${esc(botInvs(b).map(x=>x.name).join('، ')||'بدون فروع')})</span></span><button class="link" data-a="botedit" data-id="${esc(b.id)}" aria-label="تعديل ${esc(b.name)}">تعديل</button><button class="link" data-a="bothow" data-id="${esc(b.id)}" aria-label="تعليمات ربط ${esc(b.name)}">التعليمات</button><button class="link bad" data-a="botdel" data-id="${esc(b.id)}" aria-label="إلغاء مفتاح ${esc(b.name)}">إلغاء المفتاح</button></li>`).join('')}</ul>`:'<p class="note">لم تربط أي بوت بعد.</p>'}
+function dBots(){showDlg(`<h2 id="dlgT">ربط بوت أو وكيل</h2><p class="note">لكل بوت مفتاح وصلاحيات خاصة به. لا يرى الأسعار ولا الموردين، ولا يستطيع الاعتماد أو الاستلام أو الحذف.</p><div class="bar"><button class="btn main" data-a="botnew">إنشاء مفتاح جديد</button><button class="btn" data-a="x">إغلاق</button></div><div id="botList">${botList()}</div>`)}
+function dBot(id){const b=C.bots.find(x=>x.id===id);showDlg(`<form id="botForm" data-id="${esc(id||'')}" novalidate><h2 id="dlgT">${b?`تعديل ${esc(b.name)}`:'مفتاح ربط جديد'}</h2><div class="grid2"><label class="f">اسم البوت<input name="name" maxlength="40" autocomplete="off" value="${esc(b?b.name:'')}"></label><label class="f">النوع<select name="type">${Object.entries(BTY).map(([k,t])=>`<option value="${k}" ${b?b.type===k?'selected':'':k==='ai'?'selected':''}>${t}</option>`).join('')}</select></label></div>
+   <h3 class="gh">الفروع</h3>${invs().map((x,i)=>`<label class="check"><input type="checkbox" name="b${i}" ${!b||botInvs(b).includes(x)||botInvs(b).some(y=>y.id===x.id)?'checked':''}> ${esc(x.name)}</label>`).join('')}
+   <h3 class="gh">المسموح له</h3>${BOTP.map(([k,t])=>`<label class="check"><input type="checkbox" name="${k}" ${b?botInvs(b).some(x=>botHas(b,k,x.id))?'checked':'':k==='stock'?'checked':''}> ${t}</label>`).join('')}
+   ${b?`<hr><label class="check"><input type="checkbox" name="on" ${b.on?'checked':''}> البوت مفعّل</label>`:''}${actions(b?'حفظ التعديل':'إنشاء المفتاح')}</form>`)}
+const newKey=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',o=[];while(o.length<28)for(const x of crypto.getRandomValues(new Uint8Array(40)))if(x<A.length*4&&o.length<28)o.push(A[x%A.length]);return o.join('').replace(/(.{7})(?=.)/g,'$1-')};
+async function saveBot(f,v,err){const id=f.dataset.id,name=v.name.trim(),L=invs().filter((x,i)=>v[`b${i}`]).map(x=>x.id);if(!name)return err('اكتب اسم البوت.');if(!L.length)return err('اختر فرعًا واحدًا على الأقل.');if(!BOTP.some(([k])=>v[k]))return err('اختر صلاحية واحدة على الأقل.');if(!navigator.onLine)return err('إنشاء المفاتيح وتعديلها يحتاج إلى الإنترنت.');
+  const d={name,type:v.type,on:id?!!v.on:true,read:['stock','orders'].filter(k=>v[k]).flatMap(k=>L.map(x=>`${k}-${x}`)),draft:v.draft?L:[]},b=$('.btn.main',f);b.disabled=true;err('جارٍ الحفظ…');
+  const put=(uid,x)=>{const w=C.F.writeBatch(C.db);w.set(botRef(uid),x,{merge:true});return within(w.commit(),20000)};
+  try{if(id){await put(id,d);D.close();dBots();toast('حُفظت صلاحيات البوت');return publish()}
+    const key=newKey(),user='bot-'+uid(),app=C.A.initializeApp(C.cfg,'bot-'+uid()),au=C.U.initializeAuth(app,{persistence:C.U.inMemoryPersistence});let nid;
+    try{const c=await C.U.createUserWithEmailAndPassword(au,mailOf(user),key);nid=c.user.uid;try{await put(nid,{...d,user,at:Date.now()})}catch(e){await C.U.deleteUser(c.user).catch(()=>{});throw e}}finally{C.A.deleteApp(app).catch(()=>{})}
+    D.close();dKey({...d,id:nid,user},key);publish();
+  }catch(e){b.disabled=false;err(e.code==='permission-denied'?'لم تسمح قاعدة البيانات بالحفظ. راجع صفحة Rules.':authErr(e))}}
+/* نص يُعطى لمن يبرمج البوت أو للوكيل نفسه؛ لا يحتوي على المفتاح */
+function botHow(b){const base=`https://firestore.googleapis.com/v1/projects/${C.cfg.projectId}/databases/(default)/documents/lounge/main`,u=b.user||'';const r=(b.read||[]).map(k=>{const [t,...i]=k.split('-');return `GET ${base}/botdata/${k}   (${t==='stock'?'الأرصدة':'طلبات الشراء'}: ${nameOf(i.join('-'))})`});
+  return `ربط ${b.name} بموقع ${S.name}
+
+1) تسجيل الدخول (الرمز صالح ساعة، ثم كرر الطلب):
+POST https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${C.cfg.apiKey}
+{"email":"${mailOf(u)}","password":"ضع المفتاح هنا","returnSecureToken":true}
+من الرد: idToken و localId. أرسل مع كل طلب بعده: Authorization: Bearer <idToken>
+${r.length?`
+2) القراءة:
+${r.join('\n')}
+البيانات نص JSON داخل fields.json.stringValue، ووقت آخر تحديث في fields.at.stringValue
+`:''}${(b.draft||[]).length?`
+3) مسودة طلب شراء (تظهر للمحاسب ليراجعها، ولا تُرسل للمورد):
+POST ${base}/botin
+{"fields":{"by":{"stringValue":"<localId>"},"inv":{"stringValue":"${b.draft[0]}"},"lines":{"stringValue":"اسم الصنف | الكمية | الوحدة"},"note":{"stringValue":""}}}
+كل صنف في سطر (\\n)، وباسمه كما في الأرصدة. قيم inv: ${b.draft.map(x=>`${x} = ${nameOf(x)}`).join('، ')}
+`:''}
+لا تضع المفتاح في صفحة عامة أو ملف على GitHub.`}
+function dKey(b,key){showDlg(`<h2 id="dlgT">مفتاح ${esc(b.name)}</h2><p class="low">انسخ المفتاح الآن واحفظه في مكان آمن. لن يظهر مرة أخرى، وإن ضاع ألغه وأنشئ غيره.</p><label class="f">المفتاح<input id="bKey" readonly dir="ltr" value="${esc(key)}"></label><div class="bar"><button class="btn main" data-a="botcopy" data-id="bKey">نسخ المفتاح</button></div><label class="f">تعليمات الربط (لا تحتوي على المفتاح)<textarea id="bHow" rows="7" readonly>${esc(botHow(b))}</textarea></label><div class="bar" style="margin-bottom:0"><button class="btn" data-a="botcopy" data-id="bHow">نسخ التعليمات</button><button class="btn" data-a="botdone">حفظت المفتاح</button></div>`)}
+function dHow(id){const b=C.bots.find(x=>x.id===id);showDlg(`<h2 id="dlgT">تعليمات ربط ${esc(b.name)}</h2><label class="f">أعطها لمن يبرمج البوت، أو للوكيل نفسه<textarea id="bHow" rows="12" readonly>${esc(botHow(b))}</textarea></label><div class="bar" style="margin-bottom:0"><button class="btn main" data-a="botcopy" data-id="bHow">نسخ التعليمات</button><button class="btn" data-a="users0">رجوع</button></div>`)}
+/* مسودات البوت: تُعرض للمحاسب ولا تصبح طلبًا إلا بعد أن يراجعها ويحفظها */
+const botLines=x=>String(x.lines||'').slice(0,5000).split(/\r?\n/).map(r=>r.split(/[|\t]/).map(c=>c.trim())).filter(r=>r[0]).slice(0,100).map(r=>({name:r[0].slice(0,100),qty:num(r[1]),unit:(r[2]||'').slice(0,20)}));
+function botHTML(){if(!isAcc()||!C.bin.length)return '';return `<div class="box"><div class="bh"><h3>مسودات من البوت</h3></div><div class="bb"><ul class="files">${C.bin.slice(0,20).map(x=>{const l=botLines(x),b=C.bots.find(y=>y.id===x.by);return `<li><span class="fn"><b>${esc(b?b.name:'بوت ملغى')}</b> <span class="sub">${esc(nameOf(String(x.inv)))}، ${N(l.length)} من الأصناف</span><br><span class="sub">${l.slice(0,4).map(y=>`${esc(y.name)} ${okN(y.qty)&&y.qty!==null?N(fq(y.qty)):'؟'} ${esc(y.unit)}`).join('، ')}${l.length>4?'…':''}${x.note?`<br>${esc(String(x.note).slice(0,200))}`:''}</span></span><button class="btn" data-a="botopen" data-id="${esc(x.id)}">مراجعة وفتح كطلب</button><button class="link bad" data-a="botdrop" data-id="${esc(x.id)}">حذف</button></li>`}).join('')}</ul></div></div>`}
+const dropBin=id=>{C.bin=C.bin.filter(x=>x.id!==id);const w=C.F.writeBatch(C.db);w.delete(C.F.doc(sub('botin'),id));w.commit().catch(()=>{})};
+function openBin(id){const x=C.bin.find(y=>y.id===id);if(!x)return;const pg=curPage(),inv=String(x.inv),br=brOf(pg).find(b=>b.inv===inv),l=botLines(x);if(!br)return toast('فرع هذه المسودة غير مربوط بهذه الصفحة.');if(!l.length)return toast('المسودة فارغة. احذفها.');const who=C.bots.find(y=>y.id===x.by);
+  startEdit(null,{branch:br.name,lines:l.map(y=>{const it=itemIn(inv,y.name),u=it&&factorOf(it,y.unit)!==null?y.unit||it.unit:y.unit,k=known(it?it.name:y.name,pg.id,br.name,u||undefined)||{},a=it?avOf(it):null,q=okN(y.qty)&&y.qty!==null?str(y.qty):'';return newLine({name:it?it.name:y.name,qty:q,unit:u||k.unit||'',price:str(k.price),net:str(k.net),vat:str(k.vat??VAT),sup:k.sup||'',av:str(a),avU:it?it.unit:'',filled:true})})});
+  DR.bot=id;DR.note=`مسودة من ${who?who.name:'بوت'}`;render();scrollTo(0,0);toast('راجع الأصناف والكميات قبل الحفظ.')}
 function dSettings(){showDlg(C&&C.mem?`<h2 id="dlgT">حسابك</h2>${accHTML()}<div class="bar" style="margin-bottom:0"><button class="btn" data-a="x">إغلاق</button></div>`:`<form id="setForm"><h2 id="dlgT">الإعدادات والنسخ</h2><div class="grid2"><label class="f">اسم الموقع<input name="name" value="${esc(S.name)}" maxlength="50"></label><label class="f">اسم الجرد الأول<input name="main" value="${esc(S.main)}" maxlength="30"></label><label class="f">العملة<input name="cur" value="${esc(S.cur)}" maxlength="8"></label></div>${actions('حفظ الإعدادات')}</form>
   ${C?`<hr><h2>الحساب</h2>${accHTML()}`:''}
   <hr><h2>النسخة الاحتياطية</h2><p class="note">${C?'بياناتك محفوظة على حسابك وتظهر على كل أجهزتك. نزّل نسخة بعد كل جرد للاحتياط.':'بياناتك محفوظة في متصفح هذا الجهاز فقط. نزّل نسخة بعد كل جرد، واستخدمها لنقل البيانات إلى جهاز آخر.'}${C?' النسخة العادية لا تشمل محتوى مرفقات الطلبات.':''}</p>
@@ -1337,6 +1397,16 @@ document.addEventListener('click',e=>{
   else if(a==='unedit'){D.close();dUnit(id)}
   else if(a==='undel'){const u=S.units.find(x=>x.id===id),n=useU(u);D.close();if(n)return dUnits(`لا يمكن حذف ${esc(u.name)}، يستخدمها ${n} من الأصناف. غيّر وحدتها أولًا، أو عدّل اسم الوحدة.`);S.units=S.units.filter(x=>x.id!==id);save();dUnits(`حُذفت ${esc(u.name)}.`)}
   else if(a==='users')dUsers();
+  else if(a==='bots')dBots();
+  else if(a==='botnew')dBot();
+  else if(a==='botedit')dBot(id);
+  else if(a==='bothow')dHow(id);
+  else if(a==='users0')dBots();
+  else if(a==='botdone'){D.close();dBots()}
+  else if(a==='botcopy'){const t=$('#'+id);(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).catch(()=>{t.select();document.execCommand('copy')}).then(()=>{const o=b.textContent;b.textContent='تم النسخ';setTimeout(()=>{b.textContent=o},1500)})}
+  else if(a==='botdel'){const x=C.bots.find(y=>y.id===id);D.close();ask('إلغاء المفتاح',`يتوقف ${esc(x.name)} فورًا، ولا يمكن استخدام مفتاحه مرة أخرى.`,'إلغاء المفتاح',()=>{const w=C.F.writeBatch(C.db);w.delete(botRef(id));w.commit().then(()=>toast('أُلغي المفتاح'),()=>toast('لم يُلغَ المفتاح. تأكد من الإنترنت وحاول مرة أخرى.'));C.bots=C.bots.filter(y=>y.id!==id);publish()})}
+  else if(a==='botopen')openBin(id);
+  else if(a==='botdrop')ask('حذف المسودة','تُحذف مسودة البوت، ولا يتأثر أي طلب.','حذف المسودة',()=>{dropBin(id);render()});
   else if(a==='memnew')dMember();
   else if(a==='memedit')dMember(id);
   else if(a==='supedit'){D.close();dSup(id)}
@@ -1487,6 +1557,7 @@ document.addEventListener('submit',e=>{
   }else if(f.id==='orderForm'){saveOrder(f);
   }else if(f.id==='issForm'){saveIss('');
   }else if(f.id==='rcForm'){saveRc(v,err);
+  }else if(f.id==='botForm'){saveBot(f,v,err);
   }else if(f.id==='memForm'){saveMember(f,v,err);
   }else if(f.id==='supAdd'){
     const l=v.t.split(/\r?\n/).map(x=>x.split('\t')[0].trim().slice(0,60)).filter(x=>x&&!/^(اسم )?(ال)?مورد(ين|ون)?$/.test(x));if(!l.length)return err('اكتب اسم مورد واحد على الأقل.');
